@@ -63,9 +63,16 @@ const AdminBookings = {
         list.map(b => [
           '<b>' + esc(b.code) + '</b><br><small class="muted">' + new Date(b.createdAt).toLocaleString(currentLang === 'vi' ? 'vi-VN' : 'en-US') + '</small>',
           esc(b.contact ? b.contact.name : '') + '<br><small class="muted">' + esc(b.contact ? b.contact.email : '') + '</small>',
-          b.segments.map(s => esc([s.from].concat(s.legs.map(l => l.to)).join('→')) + ' <small class="muted">' + s.date.slice(8, 10) + '/' + s.date.slice(5, 7) + '</small>').join('<br>'),
+          b.segments.map(s => {
+            const seats = s.legs.map(l => Array.isArray(l.seats) && l.seats.length ? l.seats.join(',') : '').filter(Boolean).join(' / ');
+            return esc([s.from].concat(s.legs.map(l => l.to)).join('→')) +
+              ' <small class="muted">' + s.date.slice(8, 10) + '/' + s.date.slice(5, 7) +
+              (seats ? ' · ' + esc(seats) : '') + '</small>';
+          }).join('<br>'),
           t('fc_' + b.fareClass) + '<br><small class="muted">' + t('passengersCount', { n: (b.passengers.adult || 0) + (b.passengers.child || 0) + (b.passengers.infant || 0) }) + '</small>',
-          formatMoney(b.total) + (b.refund ? '<br><small class="muted">' + t('refundAmount', { amount: formatMoney(b.refund.amount) }) + '</small>' : ''),
+          formatMoney(b.total) +
+            (b.promoCode ? '<br><small class="muted">' + t('promoCodeShort', { code: esc(b.promoCode) }) + '</small>' : '') +
+            (b.refund ? '<br><small class="muted">' + t('refundAmount', { amount: formatMoney(b.refund.amount) }) + '</small>' : ''),
           Booking.statusBadge(b.status) + (b.affected ? '<br><small class="muted">' + esc(b.affected.text) + '</small>' : ''),
           this.actions(b)
         ])

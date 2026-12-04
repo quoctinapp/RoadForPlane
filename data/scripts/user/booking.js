@@ -2,6 +2,11 @@ const Booking = {
   mine: [],
   unsub: null,
   draft: null,
+  legs: [],
+  seatMaps: {},
+  selectedSeats: [],
+  activeLeg: 0,
+  loadingSeats: false,
   notifiedAffected: new Set(),
 
   init() {
@@ -33,6 +38,7 @@ const Booking = {
       fresh.forEach(b => this.notifiedAffected.add(b.id));
       if (fresh.length) App.toast(t('affectedTickets', { n: fresh.length }));
       if (!document.getElementById('ticketsModal').hidden) this.renderTickets();
+      if (typeof App !== 'undefined' && App.segments.length) App.renderDetails();
       Account.render();
     });
   },
@@ -48,55 +54,292 @@ const Booking = {
   segmentLine(seg, index) {
     const label = seg.kind === 'return' ? t('segmentReturn') : t('segmentOut', { i: index + 1 });
     const path = [seg.from].concat(seg.legs.map(l => l.to)).join(' → ');
-    const legs = seg.legs.map(l => esc(l.id) + ' ' + l.depart + '–' + l.arrive).join(', ');
+    const legs = seg.legs.map(l => {
+      const seats = Array.isArray(l.seats) && l.seats.length
+        ? ' · <span class="seat-summary-tag">' + t('seatLabel') + ': ' + esc(l.seats.join(', ')) + '</span>'
+        : '';
+      return esc(l.id) + ' ' + l.depart + '–' + l.arrive + seats;
+    }).join('<br>');
     return '<div class="ticket-seg"><b>' + label + '</b> · ' + seg.date.slice(8, 10) + '/' + seg.date.slice(5, 7) +
       '<div>' + esc(path) + '</div><small>' + legs + '</small></div>';
   },
 
-  openBook() {
-    if (!Store.online) return App.toast(t('bookOffline'));
+  syncQuote() {
+    if (!this.draft) return;
+    const q = App.currentQuote();
+    if (!q) return;
+    this.draft.promoCode = q.voucherCode || null;
+    this.draft.quote = {
+      lines: q.lines, subtotal: q.subtotal, tierPercent: q.tierPercent, tierDiscount: q.tierDiscount,
+      promoSaving: q.promoSaving, voucherCode: q.voucherCode, voucherPercent: q.voucherPercent,
+      voucherDiscount: q.voucherDiscount, total: q.total
+    };
+    this.draft.total = q.total;
+  },
+
+  rebuildSeatMaps() {
+    this.seatMaps = {};
+    this.legs.forEach((item, idx) => {
+      const fc = item.leg.fareClass || this.draft.fareClass;
+      const map = buildSeatMap(item.leg, fc, Store.occupiedSeatsFor(item.leg, fc));
+      this.seatMaps[item.key] = map;
+      this.selectedSeats[idx] = (this.selectedSeats[idx] || []).filter(s => !map.occupied.has(s));
+    });
+  },
+
+  async openBook() {
+    if (!Store.online) return App.toast(t('bookOffline'), 'warn');
     if (!Store.user) {
-      App.toast(t('bookNeedLogin'));
+      App.toast(t('bookNeedLogin'), 'warn');
       return Account.open('login');
+    }
+    const order = App.tripOrderCheck();
+    if (!order.valid) {
+      App.toast(App.tripOrderMessage(order), 'error');
+      return;
     }
     this.draft = App.bookingDraft();
     if (!this.draft) return;
+
+    this.legs = [];
+    this.draft.segments.forEach((seg, segIndex) => {
+      seg.legs.forEach((leg, legIndex) => {
+        const fc = leg.fareClass || this.draft.fareClass;
+        this.legs.push({ segIndex, legIndex, seg, leg, fareClass: fc, key: flightSeatKey(leg, fc) });
+      });
+    });
+    this.selectedSeats = this.legs.map(() => []);
+    this.activeLeg = 0;
+    this.loadingSeats = true;
+    this.rebuildSeatMaps();
     this.renderDraft();
     document.getElementById('bookModal').hidden = false;
+
+    try {
+      await Store.fetchFlightSeats(this.legs.map(item => item.key));
+    } finally {
+      this.loadingSeats = false;
+      if (!document.getElementById('bookModal').hidden && this.draft) {
+        this.rebuildSeatMaps();
+        this.renderDraft();
+      }
+    }
+  },
+
+  toggleSeat(legIdx, seatCode) {
+    const item = this.legs[legIdx];
+    if (!item) return;
+    const map = this.seatMaps[item.key];
+    if (!map || map.occupied.has(seatCode)) return;
+
+    const needed = requiredSeatCount(this.draft.passengers);
+    const chosen = this.selectedSeats[legIdx] || [];
+    const pos = chosen.indexOf(seatCode);
+    if (pos >= 0) {
+      chosen.splice(pos, 1);
+    } else if (needed === 1) {
+      this.selectedSeats[legIdx] = [seatCode];
+    } else if (chosen.length < needed) {
+      chosen.push(seatCode);
+      this.selectedSeats[legIdx] = chosen;
+    } else {
+      App.toast(t('seatLimitReached', { n: needed }), 'warn');
+      return;
+    }
+    this.renderDraft();
+  },
+
+  autoPickSeats(legIdx) {
+    const item = this.legs[legIdx];
+    if (!item) return;
+    const map = this.seatMaps[item.key];
+    const needed = requiredSeatCount(this.draft.passengers);
+    const free = map.allSeats.filter(s => !map.occupied.has(s));
+    if (free.length < needed) {
+      App.toast(t('notEnoughSeats', { avail: free.length, need: needed }), 'error');
+      return;
+    }
+    this.selectedSeats[legIdx] = free.slice(0, needed);
+    this.renderDraft();
+  },
+
+  clearSeats(legIdx) {
+    this.selectedSeats[legIdx] = [];
+    this.renderDraft();
+  },
+
+  seatPickerHtml() {
+    const needed = requiredSeatCount(this.draft.passengers);
+    const infants = this.draft.passengers.infant || 0;
+    const item = this.legs[this.activeLeg];
+    if (!item) return '';
+    const map = this.seatMaps[item.key];
+    const chosen = this.selectedSeats[this.activeLeg] || [];
+    const notEnough = map.availableCount < needed;
+
+    let tabsHtml = '';
+    if (this.legs.length > 1) {
+      tabsHtml = '<div class="seat-leg-tabs">' + this.legs.map((lg, idx) => {
+        const picked = this.selectedSeats[idx] || [];
+        const done = picked.length === needed;
+        return '<button type="button" class="seat-leg-tab' + (idx === this.activeLeg ? ' active' : '') + (done ? ' done' : '') + '" data-seat-leg="' + idx + '">' +
+          '<span>' + esc(lg.leg.from + ' → ' + lg.leg.to) + ' · ' + esc(lg.leg.id) + '</span>' +
+          '<small>' + (done ? '✓ ' + esc(picked.join(', ')) : picked.length + '/' + needed) + '</small></button>';
+      }).join('') + '</div>';
+    }
+
+    const headCols =
+      '<div class="seat-col-headers">' +
+        '<div class="seat-group">' + map.layout.left.map(c => '<span>' + c + '</span>').join('') + '</div>' +
+        '<span class="seat-aisle"></span>' +
+        '<div class="seat-group">' + map.layout.right.map(c => '<span>' + c + '</span>').join('') + '</div>' +
+      '</div>';
+
+    const seatBtn = (code) => {
+      const isOccupied = map.occupied.has(code);
+      const isSelected = chosen.includes(code);
+      const cls = isOccupied ? 'seat-btn occupied' : (isSelected ? 'seat-btn selected' : 'seat-btn available');
+      return '<button type="button" class="' + cls + '" data-seat="' + code + '"' + (isOccupied ? ' disabled' : '') + ' title="' + code + '">' + code + '</button>';
+    };
+
+    const rowsHtml = map.rows.map(r =>
+      '<div class="seat-row">' +
+        '<div class="seat-group">' + r.left.map(seatBtn).join('') + '</div>' +
+        '<span class="seat-aisle">' + r.row + '</span>' +
+        '<div class="seat-group">' + r.right.map(seatBtn).join('') + '</div>' +
+      '</div>'
+    ).join('');
+
+    return '<div class="seat-section">' +
+      '<div class="seat-section-head">' +
+        '<div><h3>' + t('seatSelectTitle') + '</h3>' +
+        '<small class="muted">' + t('seatNeedHint', { n: needed }) + (infants > 0 ? ' · ' + t('seatInfantNote', { n: infants }) : '') + '</small></div>' +
+        '<div class="seat-tools">' +
+          '<button type="button" class="ghost-btn small" data-seat-auto="1">' + t('seatAutoPick') + '</button>' +
+          (chosen.length ? '<button type="button" class="ghost-btn small" data-seat-clear="1">' + t('seatClear') + '</button>' : '') +
+        '</div>' +
+      '</div>' +
+      tabsHtml +
+      '<div class="seat-flight-bar">' +
+        '<b>' + esc(item.leg.airline) + ' · ' + esc(item.leg.id) + '</b>' +
+        '<span>' + esc(item.leg.from + ' → ' + item.leg.to) + ' · ' + item.leg.date.slice(8, 10) + '/' + item.leg.date.slice(5, 7) + '</span>' +
+        '<span class="tag ' + (notEnough ? 'tag-warn' : 'tag-seats') + '">' +
+          t('seatsRemaining', { avail: map.availableCount, total: map.totalCount }) + '</span>' +
+      '</div>' +
+      (this.loadingSeats ? '<p class="message">' + t('seatLoading') + '</p>' : '') +
+      (notEnough ? '<p class="message error-box">⚠ ' + t('notEnoughSeats', { avail: map.availableCount, need: needed }) + '</p>' : '') +
+      '<div class="seat-legend">' +
+        '<span><i class="seat-sample available"></i>' + t('seatAvailable') + '</span>' +
+        '<span><i class="seat-sample selected"></i>' + t('seatSelected') + ' (' + chosen.length + '/' + needed + ')</span>' +
+        '<span><i class="seat-sample occupied"></i>' + t('seatOccupied') + '</span>' +
+      '</div>' +
+      '<div class="cabin-wrap">' +
+        '<div class="cabin-nose">' + t('fc_' + item.fareClass) + '</div>' +
+        headCols +
+        '<div class="seat-grid">' + rowsHtml + '</div>' +
+      '</div>' +
+      '<div class="seat-chosen-line">' + t('seatChosen') + ': <b>' + (chosen.length ? esc(chosen.join(', ')) : '—') + '</b></div>' +
+    '</div>';
   },
 
   renderDraft() {
     const d = this.draft;
     const profile = Store.profile || {};
     const q = d.quote;
+    let flatIdx = 0;
+    const segsHtml = d.segments.map((seg, i) => {
+      const segWithSeats = {
+        ...seg,
+        legs: seg.legs.map(leg => ({ ...leg, seats: this.selectedSeats[flatIdx++] || [] }))
+      };
+      return this.segmentLine(segWithSeats, i);
+    }).join('');
+
     let html = '<div class="book-meta"><span class="tag">' + t('fc_' + d.fareClass) + '</span> ' +
       '<span class="tag">' + t('tier_' + d.tier) + '</span></div>' +
-      d.segments.map((seg, i) => this.segmentLine(seg, i)).join('') +
-      '<div class="quote">';
+      segsHtml +
+      this.seatPickerHtml() +
+      '<div class="quote">' +
+      App.promoBoxHtml('book');
     for (const line of q.lines) {
       html += '<div class="summary-row"><span>' + t('pax_' + line.type) + ' × ' + line.count + '</span><b>' + formatMoney(line.amount) + '</b></div>';
     }
     if (q.promoSaving > 0) html += '<div class="summary-row promo"><span>' + t('promoSaving') + '</span><b>−' + formatMoney(q.promoSaving) + '</b></div>';
+    if (q.voucherDiscount > 0) html += '<div class="summary-row promo"><span>' + t('voucherDiscount', { code: esc(q.voucherCode), p: q.voucherPercent }) + '</span><b>−' + formatMoney(q.voucherDiscount) + '</b></div>';
     if (q.tierDiscount > 0) html += '<div class="summary-row promo"><span>' + t('memberDiscount', { tier: t('tier_' + d.tier), p: q.tierPercent }) + '</span><b>−' + formatMoney(q.tierDiscount) + '</b></div>';
     html += '<div class="summary-row grand"><span>' + t('grandTotal') + '</span><b>' + formatMoney(d.total) + '</b></div></div>' +
       '<p class="message">' + t('contact') + ': ' + esc(profile.name || '') + ' · ' + esc(Store.user.email) + ' · ' + esc(profile.phone || '') + '</p>';
-    document.getElementById('bookBody').innerHTML = html;
+
+    const body = document.getElementById('bookBody');
+    body.innerHTML = html;
+
+    body.querySelectorAll('[data-seat-leg]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.activeLeg = Number(btn.dataset.seatLeg);
+        this.renderDraft();
+      });
+    });
+    body.querySelectorAll('[data-seat]').forEach(btn => {
+      btn.addEventListener('click', () => this.toggleSeat(this.activeLeg, btn.dataset.seat));
+    });
+    const autoBtn = body.querySelector('[data-seat-auto]');
+    if (autoBtn) autoBtn.addEventListener('click', () => this.autoPickSeats(this.activeLeg));
+    const clearBtn = body.querySelector('[data-seat-clear]');
+    if (clearBtn) clearBtn.addEventListener('click', () => this.clearSeats(this.activeLeg));
+
+    App.bindPromoBox(body, 'book', () => {
+      this.syncQuote();
+      this.renderDraft();
+    });
   },
 
   async confirm() {
+    const order = App.tripOrderCheck();
+    if (!order.valid) {
+      App.toast(App.tripOrderMessage(order), 'error');
+      return;
+    }
+    const needed = requiredSeatCount(this.draft.passengers);
+    for (let i = 0; i < this.legs.length; i++) {
+      const map = this.seatMaps[this.legs[i].key];
+      const chosen = (this.selectedSeats[i] || []).filter(s => map && !map.occupied.has(s));
+      if (chosen.length < needed) {
+        this.activeLeg = i;
+        this.renderDraft();
+        App.toast(t('seatIncomplete', { route: this.legs[i].leg.from + ' → ' + this.legs[i].leg.to, need: needed }), 'error');
+        return;
+      }
+    }
+
+    this.syncQuote();
     const btn = document.getElementById('bookConfirmBtn');
     btn.disabled = true;
     try {
       const profile = Store.profile || {};
+      let flatIdx = 0;
+      const seatEntries = [];
+      const segments = this.draft.segments.map(seg => ({
+        ...seg,
+        legs: seg.legs.map(leg => {
+          const seats = (this.selectedSeats[flatIdx] || []).slice();
+          seatEntries.push({ key: this.legs[flatIdx].key, seats: seats });
+          flatIdx++;
+          return { ...leg, seats: seats };
+        })
+      }));
+
       const code = await Store.createBooking({
         ...this.draft,
+        segments: segments,
         contact: { name: profile.name || '', email: Store.user.email, phone: profile.phone || '' },
         history: [{ at: Store.now(), action: 'created', by: 'customer' }]
       });
+      await Store.reserveFlightSeats(seatEntries);
       document.getElementById('bookModal').hidden = true;
-      App.toast(t('bookDone', { code: code }));
+      App.renderDetails();
+      App.toast(t('bookDone', { code: code }), 'success');
     } catch (err) {
-      App.toast(err.code || err.message);
+      App.toast(err.code || err.message, 'error');
     } finally {
       btn.disabled = false;
     }
@@ -118,10 +361,13 @@ const Booking = {
 
   ticketHtml(b) {
     const pax = (b.passengers.adult || 0) + (b.passengers.child || 0) + (b.passengers.infant || 0);
+    const promoBadge = b.promoCode
+      ? ' · <span class="tag tag-promo">' + t('promoCodeShort', { code: esc(b.promoCode) }) + '</span>'
+      : '';
     let html = '<div class="ticket status-' + b.status + '">' +
       '<div class="ticket-head"><b>' + t('bookCode') + ': ' + esc(b.code) + '</b>' + this.statusBadge(b.status) + '</div>' +
       '<div class="ticket-meta">' + t('fc_' + b.fareClass) + ' · ' + t('passengersCount', { n: pax }) + ' · ' +
-        t('bookedAt') + ' ' + new Date(b.createdAt).toLocaleDateString(currentLang === 'vi' ? 'vi-VN' : 'en-US') + '</div>' +
+        t('bookedAt') + ' ' + new Date(b.createdAt).toLocaleDateString(currentLang === 'vi' ? 'vi-VN' : 'en-US') + promoBadge + '</div>' +
       b.segments.map((seg, i) => this.segmentLine(seg, i)).join('') +
       '<div class="summary-row grand"><span>' + t('grandTotal') + '</span><b>' + formatMoney(b.total) + '</b></div>';
 
@@ -156,7 +402,7 @@ const Booking = {
     try {
       if (action === 'change') {
         await Store.updateBooking(id, { status: 'changed', segments: b.suggestion.segments, total: b.suggestion.total, history: history });
-        App.toast(t('changeDone'));
+        App.toast(t('changeDone'), 'success');
       } else {
         const percent = b.status === 'affected' ? 100 : Store.pricing.refundVoluntary;
         const amount = Math.round(b.total * percent / 100 / 1000) * 1000;
@@ -166,10 +412,10 @@ const Booking = {
           refund: { percent: percent, amount: amount, reason: b.status === 'affected' ? 'incident' : 'voluntary', from: b.status, requestedAt: Store.now() },
           history: history
         });
-        App.toast(t('refundRequested'));
+        App.toast(t('refundRequested'), 'info');
       }
     } catch (err) {
-      App.toast(err.code || err.message);
+      App.toast(err.code || err.message, 'error');
     }
   }
 };

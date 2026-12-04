@@ -14,6 +14,7 @@ const AdminPromotions = {
       '<div class="admin-head"><h2>' + t('tabPromotions') + '</h2></div>' +
       '<form id="promoForm" class="admin-form compact">' +
         adminField(t('promoName'), '<input id="prName" maxlength="60" value="' + esc(p ? p.name : '') + '">', true) +
+        adminField(t('promoCodeAdmin'), '<input id="prCode" maxlength="24" placeholder="VD: SALE20" value="' + esc(p && p.code ? p.code : '') + '">') +
         adminField(t('promoPercent'), '<input id="prPercent" type="number" min="1" max="90" value="' + (p ? p.percent : 10) + '">') +
         adminField(t('promoRoute'), '<select id="prRoute">' + Admin.options(routes, p ? p.route || '' : '') + '</select>') +
         adminField(t('dateFrom'), '<input id="prFrom" type="date" min="' + first + '" max="' + last + '" value="' + (p ? p.dateFrom : first) + '">') +
@@ -24,9 +25,10 @@ const AdminPromotions = {
           (p ? '<button type="button" id="prCancel" class="ghost-btn small">' + t('cancelEdit') + '</button>' : '') + '</div>' +
       '</form>' +
       Admin.table(
-        [t('promoName'), t('promoPercent'), t('promoRoute'), t('dateFrom') + ' – ' + t('dateTo'), t('promoClass'), t('status'), t('actions')],
+        [t('promoName'), t('promoCodeCol'), t('promoPercent'), t('promoRoute'), t('dateFrom') + ' – ' + t('dateTo'), t('promoClass'), t('status'), t('actions')],
         Store.promotions.map(x => [
           '<b>' + esc(x.name) + '</b>',
+          x.code ? '<span class="tag tag-promo">' + esc(x.code) + '</span>' : '<small class="muted">' + t('promoAuto') + '</small>',
           '−' + x.percent + '%',
           x.route ? esc(x.route.replace('-', ' ⇄ ')) : t('allRoutes'),
           esc(x.dateFrom) + ' – ' + esc(x.dateTo),
@@ -57,8 +59,10 @@ const AdminPromotions = {
 
   save() {
     const percent = Number(Admin.value('prPercent'));
+    const code = normalizePromoCode(Admin.value('prCode'));
     const data = {
       name: Admin.value('prName'),
+      code: code || null,
       percent: percent,
       route: Admin.value('prRoute') || null,
       dateFrom: Admin.value('prFrom'),
@@ -67,6 +71,10 @@ const AdminPromotions = {
       active: Admin.value('prActive')
     };
     if (!data.name || !data.dateFrom || !data.dateTo || data.dateFrom > data.dateTo) return Admin.notify(t('required'));
+    if (code && !/^[A-Z0-9_-]{3,24}$/.test(code)) return Admin.notify(t('promoCodeInvalid'));
+    if (code && Store.promotions.some(x => x.id !== this.editing && normalizePromoCode(x.code) === code)) {
+      return Admin.notify(t('promoCodeExists'));
+    }
     if (!(percent >= 1 && percent <= 90)) return Admin.notify(t('percentInvalid'));
     Admin.run(Store.saveDoc('promotions', this.editing, data), 'saved').then(() => { this.editing = null; });
   },
