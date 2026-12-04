@@ -163,11 +163,20 @@
         <button type="button" data-tab="login" data-i18n="login"></button>
         <button type="button" data-tab="register" data-i18n="register"></button>
       </div>
-      <form id="authForm" class="modal-form">
-        <label class="field reg-only"><span data-i18n="fullName"></span><input id="authName" autocomplete="name"></label>
+      <form id="authForm" class="modal-form" novalidate>
+        <label class="field reg-only"><span data-i18n="fullName"></span><input id="authName" maxlength="60" autocomplete="name"></label>
         <label class="field"><span>Email</span><input id="authEmail" type="email" required autocomplete="email"></label>
-        <label class="field"><span data-i18n="password"></span><input id="authPassword" type="password" required minlength="6" autocomplete="current-password"></label>
-        <label class="field reg-only"><span data-i18n="phone"></span><input id="authPhone" autocomplete="tel"></label>
+        <label class="field">
+          <span data-i18n="password"></span>
+          <input id="authPassword" type="password" required minlength="6" autocomplete="current-password">
+          <small class="field-hint reg-only" data-i18n="authPasswordHint"></small>
+        </label>
+        <label class="field reg-only"><span data-i18n="confirmPassword"></span><input id="authConfirmPassword" type="password" autocomplete="new-password"></label>
+        <label class="field reg-only">
+          <span data-i18n="phone"></span>
+          <input id="authPhone" type="tel" maxlength="15" autocomplete="tel" placeholder="09xxxxxxxx">
+          <small class="field-hint reg-only" data-i18n="authPhoneHint"></small>
+        </label>
         <p id="authError" class="message warn" hidden></p>
         <button type="submit" id="authSubmit" class="primary-btn"></button>
       </form>
@@ -202,6 +211,7 @@
   <script src="data/scripts/user/dijkstra.js"></script>
   <script src="data/scripts/user/paths.js"></script>
   <script src="data/scripts/user/pricing.js"></script>
+  <script src="data/scripts/user/seats.js"></script>
   <script src="data/scripts/user/trip.js"></script>
   <script src="data/scripts/user/store.js"></script>
   <script src="data/scripts/user/map.js"></script>

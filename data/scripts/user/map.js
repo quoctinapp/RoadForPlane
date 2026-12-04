@@ -22,6 +22,7 @@ const MapView = {
   overlayLayers: [],
   oldLayers: [],
   onAirportClick: null,
+  legendHidden: localStorage.getItem('legendHidden') === '1',
 
   init(elementId) {
     this.map = L.map(elementId, { zoomControl: true, attributionControl: true })
@@ -89,7 +90,7 @@ const MapView = {
     if (!points.length) return this.fitAll();
     this.map.flyToBounds(points, {
       paddingTopLeft: [60, 60],
-      paddingBottomRight: [290, 60],
+      paddingBottomRight: [this.legendHidden ? 60 : 290, 60],
       maxZoom: 8,
       duration: 0.8
     });
@@ -115,6 +116,7 @@ const MapView = {
       interactive: false,
       icon: L.divIcon({ className: 'sea-label ' + l.cls, iconSize: [0, 0], html: '<span>' + t(l.key) + '</span>' })
     }))).addTo(this.map);
+    this.renderLegend();
   },
 
   drawCities() {
@@ -371,9 +373,25 @@ const MapView = {
     this.planeFrame = requestAnimationFrame(tick);
   },
 
+  setLegendHidden(hidden) {
+    this.legendHidden = !!hidden;
+    localStorage.setItem('legendHidden', this.legendHidden ? '1' : '0');
+    this.renderLegend();
+  },
+
   renderLegend() {
     const box = document.getElementById('legend');
-    let html = '<h4>' + t('legend') + '</h4>' +
+    if (!box) return;
+    box.classList.toggle('collapsed', this.legendHidden);
+
+    if (this.legendHidden) {
+      box.innerHTML = '<button type="button" class="legend-show-btn" aria-expanded="false" title="' + esc(t('showLegend')) + '">ℹ ' + t('legend') + '</button>';
+      box.querySelector('.legend-show-btn').addEventListener('click', () => this.setLegendHidden(false));
+      return;
+    }
+
+    let html = '<div class="legend-head"><h4>' + t('legend') + '</h4>' +
+      '<button type="button" class="legend-hide-btn" aria-expanded="true" title="' + esc(t('hideLegend')) + '">✕</button></div>' +
       '<div class="legend-row"><span class="legend-dot" style="background:var(--start)"></span>' + t('legendStart') + '</div>' +
       '<div class="legend-row"><span class="legend-dot" style="background:var(--end)"></span>' + t('legendEnd') + '</div>' +
       '<div class="legend-row"><span class="legend-dot" style="background:var(--accent)"></span>' + t('legendCity') + '</div>' +
@@ -393,5 +411,6 @@ const MapView = {
       });
     }
     box.innerHTML = html;
+    box.querySelector('.legend-hide-btn').addEventListener('click', () => this.setLegendHidden(true));
   }
 };

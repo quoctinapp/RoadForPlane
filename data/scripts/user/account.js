@@ -1,3 +1,43 @@
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+function normalizePhone(phone) {
+  const cleaned = String(phone || '').trim().replace(/[\s.-]/g, '');
+  if (cleaned.startsWith('+84')) return '0' + cleaned.slice(3);
+  return cleaned;
+}
+
+function validateRegistration(info) {
+  const name = String(info.name || '').trim().replace(/\s+/g, ' ');
+  const email = String(info.email || '').trim();
+  const password = String(info.password || '');
+  const confirmPassword = String(info.confirmPassword || '');
+  const rawPhone = String(info.phone || '').trim();
+  const phone = normalizePhone(rawPhone);
+
+  if (!name) return { ok: false, field: 'authName', errorKey: 'authNameRequired' };
+  if (name.length < 2 || name.length > 60) return { ok: false, field: 'authName', errorKey: 'authNameLength' };
+  if (!/^[\p{L}\s'.-]+$/u.test(name) || (name.match(/\p{L}/gu) || []).length < 2) {
+    return { ok: false, field: 'authName', errorKey: 'authNameInvalid' };
+  }
+
+  if (!isValidEmail(email)) return { ok: false, field: 'authEmail', errorKey: 'authInvalidEmail' };
+
+  if (/\s/.test(password)) return { ok: false, field: 'authPassword', errorKey: 'authPasswordSpace' };
+  if (password.length < 8) return { ok: false, field: 'authPassword', errorKey: 'authPasswordLength' };
+  if (!(/[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password))) {
+    return { ok: false, field: 'authPassword', errorKey: 'authPasswordStrength' };
+  }
+
+  if (password !== confirmPassword) return { ok: false, field: 'authConfirmPassword', errorKey: 'authPasswordMismatch' };
+
+  if (!rawPhone) return { ok: false, field: 'authPhone', errorKey: 'authPhoneRequired' };
+  if (!/^0[35789]\d{8}$/.test(phone)) return { ok: false, field: 'authPhone', errorKey: 'authPhoneInvalid' };
+
+  return { ok: true, normalized: { name: name, email: email, phone: phone } };
+}
+
 const Account = {
   tab: 'login',
 
@@ -5,9 +45,14 @@ const Account = {
     document.querySelectorAll('#authTabs button').forEach(btn => {
       btn.addEventListener('click', () => this.setTab(btn.dataset.tab));
     });
-    document.getElementById('authForm').addEventListener('submit', (e) => {
+    const form = document.getElementById('authForm');
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submit();
+    });
+    form.addEventListener('input', (e) => {
+      if (e.target && e.target.classList) e.target.classList.remove('input-invalid');
+      document.getElementById('authError').hidden = true;
     });
     document.querySelectorAll('[data-close-modal]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -29,11 +74,31 @@ const Account = {
     this.render();
   },
 
+  clearInvalid() {
+    document.querySelectorAll('#authForm .input-invalid').forEach(el => el.classList.remove('input-invalid'));
+  },
+
+  showError(message, fieldId) {
+    this.clearInvalid();
+    const error = document.getElementById('authError');
+    error.textContent = message;
+    error.hidden = false;
+    if (fieldId) {
+      const input = document.getElementById(fieldId);
+      if (input) {
+        input.classList.add('input-invalid');
+        input.focus();
+      }
+    }
+  },
+
   open(tab) {
     this.setTab(tab || 'login');
     document.getElementById('authError').hidden = true;
+    this.clearInvalid();
     document.getElementById('authModal').hidden = false;
-    document.getElementById('authEmail').focus();
+    const first = tab === 'register' ? document.getElementById('authName') : document.getElementById('authEmail');
+    if (first) first.focus();
   },
 
   close() {
@@ -45,7 +110,12 @@ const Account = {
     document.querySelectorAll('#authTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('#authForm .reg-only').forEach(el => { el.hidden = tab !== 'register'; });
     document.getElementById('authName').required = tab === 'register';
+    document.getElementById('authConfirmPassword').required = tab === 'register';
+    document.getElementById('authPhone').required = tab === 'register';
+    document.getElementById('authPassword').autocomplete = tab === 'register' ? 'new-password' : 'current-password';
     document.getElementById('authSubmit').textContent = t(tab === 'register' ? 'register' : 'login');
+    document.getElementById('authError').hidden = true;
+    this.clearInvalid();
   },
 
   errorText(err) {
@@ -68,25 +138,67 @@ const Account = {
     const error = document.getElementById('authError');
     const button = document.getElementById('authSubmit');
     error.hidden = true;
+    this.clearInvalid();
+
+    if (this.tab === 'register') {
+      const check = validateRegistration({
+        name: document.getElementById('authName').value,
+        email: email,
+        password: password,
+        confirmPassword: document.getElementById('authConfirmPassword').value,
+        phone: document.getElementById('authPhone').value
+      });
+      if (!check.ok) {
+        this.showError(t(check.errorKey), check.field);
+        return;
+      }
+      button.disabled = true;
+      try {
+        await Store.signUp({
+          email: check.normalized.email,
+          password: password,
+          name: check.normalized.name,
+          phone: check.normalized.phone
+        });
+        document.getElementById('authForm').reset();
+        this.close();
+        App.toast(t('authRegisterSuccess'), 'success');
+      } catch (err) {
+        this.showError(this.errorText(err));
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      this.showError(t('authInvalidEmail'), 'authEmail');
+      return;
+    }
+    if (!password) {
+      this.showError(t('authPasswordRequired'), 'authPassword');
+      return;
+    }
+
     button.disabled = true;
     try {
-      if (this.tab === 'register') {
-        await Store.signUp({
-          email: email,
-          password: password,
-          name: document.getElementById('authName').value.trim(),
-          phone: document.getElementById('authPhone').value.trim()
-        });
-      } else {
-        await Store.signIn(email, password);
-      }
+      await Store.signIn(email, password);
       document.getElementById('authForm').reset();
       this.close();
+      App.toast(t('authLoginSuccess'), 'success');
     } catch (err) {
-      error.textContent = this.errorText(err);
-      error.hidden = false;
+      this.showError(this.errorText(err));
     } finally {
       button.disabled = false;
+    }
+  },
+
+  async logout() {
+    try {
+      await Store.signOut();
+      App.toast(t('authLogoutSuccess'), 'info');
+    } catch (err) {
+      App.toast(this.errorText(err), 'error');
     }
   },
 
@@ -118,7 +230,7 @@ const Account = {
     const buttons = [];
     if (typeof Booking !== 'undefined') buttons.push({ id: 'myTicketsBtn', key: 'myTickets', count: Booking.affectedCount(), run: () => Booking.openMyTickets() });
     if (Store.isAdmin()) buttons.push({ id: 'adminBtn', key: 'adminPage', run: () => { location.hash = '#admin'; } });
-    buttons.push({ id: 'logoutBtn', key: 'logout', run: () => Store.signOut() });
+    buttons.push({ id: 'logoutBtn', key: 'logout', run: () => this.logout() });
 
     for (const b of buttons) {
       const btn = document.createElement('button');
@@ -132,3 +244,7 @@ const Account = {
     }
   }
 };
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { isValidEmail, normalizePhone, validateRegistration };
+}

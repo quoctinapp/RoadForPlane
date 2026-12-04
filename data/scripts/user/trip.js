@@ -57,6 +57,51 @@ function affectedLegIndex(route, incident) {
   return route.legs.findIndex(f => legHit(f, incident));
 }
 
+function clockToMinutes(clock) {
+  if (!clock || typeof clock !== 'string') return 0;
+  const [h, m] = clock.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function validateTripOrder(segments, routes) {
+  if (!segments || segments.length < 2) return { valid: true, reason: null };
+
+  for (let i = 1; i < segments.length; i++) {
+    const prev = segments[i - 1];
+    const curr = segments[i];
+    if (prev.date > curr.date) {
+      return {
+        valid: false,
+        reason: curr.kind === 'return' ? 'return_before_depart' : 'date_order',
+        index: i,
+        prevDate: prev.date,
+        currDate: curr.date
+      };
+    }
+    if (prev.date === curr.date && routes && routes[i - 1] && routes[i]) {
+      const prevLegs = routes[i - 1].legs || [];
+      const currLegs = routes[i].legs || [];
+      if (prevLegs.length && currLegs.length) {
+        const lastPrev = prevLegs[prevLegs.length - 1];
+        const firstCurr = currLegs[0];
+        const crossesMidnight = prevLegs.some(l => l.nextDay);
+        if (crossesMidnight || clockToMinutes(lastPrev.arrive) >= clockToMinutes(firstCurr.depart)) {
+          return {
+            valid: false,
+            reason: 'same_day_time',
+            index: i,
+            prevDate: prev.date,
+            currDate: curr.date,
+            prevArrive: lastPrev.arrive,
+            currDepart: firstCurr.depart
+          };
+        }
+      }
+    }
+  }
+  return { valid: true, reason: null };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { buildSegments, routeFromLegs, samePath, solveSegment, reroute, legHit, affectedLegIndex };
+  module.exports = { buildSegments, routeFromLegs, samePath, solveSegment, reroute, legHit, affectedLegIndex, validateTripOrder };
 }

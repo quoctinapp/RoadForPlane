@@ -9,8 +9,9 @@ const Store = {
   seeded: false,
   routesSeeded: false,
   incidents: [],
-  promotions: [],
+  promotions: DEFAULT_PROMOTIONS.slice(),
   pricing: DEFAULT_PRICING,
+  flightSeats: {},
   profileUnsub: null,
 
   configured() {
@@ -184,6 +185,62 @@ const Store = {
     );
   },
 
+  occupiedSeatsFor(leg, fareClass) {
+    const key = flightSeatKey(leg, fareClass);
+    const set = new Set(SeatCache.get(key));
+    const remote = this.flightSeats[key];
+    if (Array.isArray(remote)) remote.forEach(s => set.add(s));
+    if (typeof Booking !== 'undefined' && Array.isArray(Booking.mine)) {
+      for (const b of Booking.mine) {
+        if (!b || !['confirmed', 'changed'].includes(b.status)) continue;
+        for (const seg of (b.segments || [])) {
+          for (const l of (seg.legs || [])) {
+            if (Array.isArray(l.seats) && flightSeatKey(l, l.fareClass || b.fareClass) === key) {
+              l.seats.forEach(s => set.add(s));
+            }
+          }
+        }
+      }
+    }
+    return Array.from(set);
+  },
+
+  async fetchFlightSeats(keys) {
+    if (!this.online || !this.db) return;
+    const unique = Array.from(new Set(keys));
+    await Promise.all(unique.map(async (key) => {
+      try {
+        const snap = await this.db.collection('flightSeats').doc(key).get();
+        if (snap.exists && Array.isArray(snap.data().seats)) {
+          this.flightSeats[key] = snap.data().seats;
+        }
+      } catch (err) {
+        this.fail(err);
+      }
+    }));
+  },
+
+  async reserveFlightSeats(entries) {
+    for (const entry of entries) {
+      if (!entry.seats || !entry.seats.length) continue;
+      SeatCache.add(entry.key, entry.seats);
+      const merged = new Set(this.flightSeats[entry.key] || []);
+      entry.seats.forEach(s => merged.add(s));
+      this.flightSeats[entry.key] = Array.from(merged);
+
+      if (this.online && this.db) {
+        try {
+          await this.db.collection('flightSeats').doc(entry.key).set({
+            seats: firebase.firestore.FieldValue.arrayUnion(...entry.seats),
+            updatedAt: this.now()
+          }, { merge: true });
+        } catch (err) {
+          this.fail(err);
+        }
+      }
+    }
+  },
+
   async seedDefaults() {
     const batch = this.db.batch();
     for (const a of DEFAULT_AIRPORTS) {
@@ -191,6 +248,9 @@ const Store = {
     }
     for (const r of defaultRouteDefs()) {
       batch.set(this.db.collection('routes').doc(r.a + '-' + r.b), { ...r, updatedAt: this.now() });
+    }
+    for (const p of DEFAULT_PROMOTIONS) {
+      batch.set(this.db.collection('promotions').doc(p.id), { ...p, updatedAt: this.now() });
     }
     batch.set(this.db.collection('settings').doc('pricing'), { ...DEFAULT_PRICING, updatedAt: this.now() });
     await batch.commit();

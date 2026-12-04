@@ -16,7 +16,9 @@ const App = {
     slots: [],
     passengers: { adult: 1, child: 0, infant: 0 },
     tier: 'standard',
-    promotions: [],
+    promotions: DEFAULT_PROMOTIONS.slice(),
+    promoCode: '',
+    promoFeedback: null,
     pricing: DEFAULT_PRICING
   },
   segments: [],
@@ -217,9 +219,10 @@ const App = {
     return !Store.online || Store.isAdmin();
   },
 
-  toast(message) {
+  toast(message, type = 'warn') {
     const box = document.getElementById('toast');
     box.textContent = message;
+    box.className = 'toast toast-' + type;
     box.hidden = false;
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
@@ -241,6 +244,10 @@ const App = {
     } else if (kind === 'promotions') {
       this.state.promotions = Store.promotions;
       this.refresh();
+      if (typeof Booking !== 'undefined' && !document.getElementById('bookModal').hidden && Booking.draft) {
+        Booking.syncQuote();
+        Booking.renderDraft();
+      }
     } else if (kind === 'pricing') {
       this.state.pricing = Store.pricing;
       this.refresh();
@@ -424,12 +431,18 @@ const App = {
 
     const strip = document.getElementById('dateStrip');
     strip.innerHTML = '';
+    const minValidDate = this.active > 0 ? this.segments[this.active - 1].date : null;
+    const maxValidDate = this.active < this.segments.length - 1 ? this.segments[this.active + 1].date : null;
+
     for (const v of values) {
       const weekday = I18N[currentLang].weekdays[new Date(DATA_YEAR, DATA_MONTH - 1, v.day).getDay()];
+      const outOfOrder = (minValidDate && v.date < minValidDate) || (maxValidDate && v.date > maxValidDate);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'day-btn' + (v.date === seg.date ? ' active' : '') +
-                      (v.total === lowest && lowest !== Infinity ? ' lowest' : '');
+                      (v.total === lowest && lowest !== Infinity ? ' lowest' : '') +
+                      (outOfOrder ? ' date-invalid' : '');
+      if (outOfOrder) btn.title = t('dateOrderShortHint');
       btn.innerHTML = '<small>' + weekday + '</small>' + this.shortDate(v.date) +
         '<span class="day-price">' + (v.total === Infinity ? '—' : formatWeight(v.total, mode)) + '</span>';
       btn.addEventListener('click', () => {
@@ -439,6 +452,8 @@ const App = {
         this.setShowAll(false);
         this.solve(seg);
         this.render(false);
+        const order = this.tripOrderCheck();
+        if (!order.valid) this.toast(this.tripOrderMessage(order), 'error');
       });
       strip.appendChild(btn);
     }
@@ -473,7 +488,7 @@ const App = {
         '<div class="trip-seg-body">' + detail + '</div></li>';
     });
 
-    const ordered = this.segments.every((seg, i) => i === 0 || this.segments[i - 1].date <= seg.date);
+    const order = this.tripOrderCheck();
     const main = mode === 'time' ? formatDuration(totalTime) : formatMoney(totalPrice);
 
     box.innerHTML =
@@ -482,38 +497,170 @@ const App = {
       '<div class="summary-total">' + (complete ? main : '—') + '</div>' +
       '<div class="summary-row"><span>' + t('fareNote', { fc: t('fc_' + this.state.fareClass) }) + '</span><b>' + formatMoney(totalPrice) + '</b></div>' +
       '<div class="summary-row"><span>' + t('totalTime') + '</span><b>' + formatDuration(totalTime) + '</b></div>' +
-      (ordered ? '' : '<p class="message warn">' + t('dateOrderWarn') + '</p>') +
+      (order.valid ? '' : '<p class="message error-box">⚠ ' + esc(this.tripOrderMessage(order)) + '</p>') +
       '<ol class="trip-list">' + rows + '</ol>' +
-      (complete ? this.quoteHtml() : '');
+      (complete ? this.quoteHtml(order) : '');
 
     box.querySelectorAll('.trip-seg').forEach(li => {
       li.addEventListener('click', () => this.setActive(Number(li.dataset.seg)));
     });
+    this.bindPromoBox(box, 'sum');
     const bookBtn = document.getElementById('bookBtn');
     if (bookBtn) bookBtn.addEventListener('click', () => Booking.openBook());
+  },
+
+  tripOrderCheck() {
+    const routes = this.segments.map(seg => this.selectedRoute(seg));
+    return validateTripOrder(this.segments, routes);
+  },
+
+  tripOrderMessage(check) {
+    if (!check || check.valid) return '';
+    if (check.reason === 'return_before_depart') {
+      return t('dateReturnBeforeDepart', { depart: this.shortDate(check.prevDate), ret: this.shortDate(check.currDate) });
+    }
+    if (check.reason === 'same_day_time') {
+      return t('dateSameDayTimeError', { arrive: check.prevArrive, depart: check.currDepart });
+    }
+    return t('dateOrderError', { prev: this.shortDate(check.prevDate), next: this.shortDate(check.currDate) });
+  },
+
+  availablePromoCodes() {
+    const routes = this.segments.map(seg => this.selectedRoute(seg)).filter(Boolean);
+    return (this.state.promotions || []).filter(p => {
+      if (!p || p.active === false || !normalizePromoCode(p.code)) return false;
+      if (!routes.length) return true;
+      return routes.some(r => (r.legs || []).some(leg => promoMatchesFlight(p, leg, this.state.fareClass)));
+    });
+  },
+
+  evaluatedVoucher() {
+    if (!this.state.promoCode) return null;
+    const routes = this.segments.map(seg => this.selectedRoute(seg)).filter(Boolean);
+    const check = evaluatePromoCode(this.state.promoCode, this.state.promotions, routes, this.state.fareClass);
+    return check.ok ? check.promo : null;
+  },
+
+  applyPromoCode(rawCode, notifyToast) {
+    const code = normalizePromoCode(rawCode);
+    if (!code) {
+      this.state.promoCode = '';
+      this.state.promoFeedback = { type: 'err', key: 'promoErr_empty', params: null };
+      this.renderSummary();
+      return false;
+    }
+    const routes = this.segments.map(seg => this.selectedRoute(seg)).filter(Boolean);
+    const res = evaluatePromoCode(code, this.state.promotions, routes, this.state.fareClass);
+    if (!res.ok) {
+      this.state.promoCode = '';
+      this.state.promoFeedback = { type: 'err', key: 'promoErr_' + res.reason, params: { code: code } };
+      this.renderSummary();
+      if (notifyToast) this.toast(t('promoErr_' + res.reason, { code: code }), 'error');
+      return false;
+    }
+    const appliedCode = normalizePromoCode(res.promo.code);
+    this.state.promoCode = appliedCode;
+    this.state.promoFeedback = { type: 'ok', key: 'promoApplied', params: { code: appliedCode, p: res.promo.percent } };
+    this.renderSummary();
+    if (notifyToast) this.toast(t('promoApplied', { code: appliedCode, p: res.promo.percent }), 'success');
+    return true;
+  },
+
+  removePromoCode() {
+    this.state.promoCode = '';
+    this.state.promoFeedback = null;
+    this.renderSummary();
+  },
+
+  promoBoxHtml(prefix) {
+    const applied = this.evaluatedVoucher();
+    const codeVal = applied ? normalizePromoCode(applied.code) : this.state.promoCode;
+    const available = this.availablePromoCodes();
+    let feedbackHtml = '';
+    if (this.state.promoCode && !applied) {
+      feedbackHtml = '<small class="promo-msg warn">' + esc(t('promoErr_not_applicable', { code: this.state.promoCode })) + '</small>';
+    } else if (this.state.promoFeedback) {
+      const cls = this.state.promoFeedback.type === 'ok' ? 'ok' : 'warn';
+      feedbackHtml = '<small class="promo-msg ' + cls + '">' + esc(t(this.state.promoFeedback.key, this.state.promoFeedback.params)) + '</small>';
+    }
+
+    let chipsHtml = '';
+    if (available.length) {
+      chipsHtml = '<div class="promo-chips"><span class="promo-chips-label">' + t('promoAvailable') + ':</span> ' +
+        available.map(p => {
+          const c = normalizePromoCode(p.code);
+          const isCurrent = applied && normalizePromoCode(applied.code) === c;
+          return '<button type="button" class="promo-chip' + (isCurrent ? ' active' : '') + '" data-promo-pick="' + esc(c) + '">' +
+            esc(c) + ' (−' + p.percent + '%)</button>';
+        }).join('') + '</div>';
+    }
+
+    return '<div class="promo-box" data-promo-prefix="' + prefix + '">' +
+      '<label class="promo-label" for="' + prefix + 'PromoInput">' + t('promoCodeLabel') + '</label>' +
+      '<div class="promo-row">' +
+        '<input type="text" id="' + prefix + 'PromoInput" class="promo-input" maxlength="24" value="' + esc(codeVal) + '" placeholder="' + esc(t('promoCodePlaceholder')) + '">' +
+        '<button type="button" class="ghost-btn small" data-promo-apply="' + prefix + '">' + t('promoApply') + '</button>' +
+        (codeVal ? '<button type="button" class="ghost-btn small promo-clear-btn" data-promo-clear="' + prefix + '" title="' + esc(t('promoRemove')) + '">✕</button>' : '') +
+      '</div>' +
+      feedbackHtml +
+      chipsHtml +
+    '</div>';
+  },
+
+  bindPromoBox(container, prefix, onChange) {
+    const input = container.querySelector('#' + prefix + 'PromoInput');
+    const applyBtn = container.querySelector('[data-promo-apply="' + prefix + '"]');
+    const clearBtn = container.querySelector('[data-promo-clear="' + prefix + '"]');
+    const triggerApply = (code) => {
+      this.applyPromoCode(code, true);
+      if (onChange) onChange();
+    };
+    if (applyBtn && input) {
+      applyBtn.addEventListener('click', () => triggerApply(input.value));
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerApply(input.value);
+        }
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        this.removePromoCode();
+        if (onChange) onChange();
+      });
+    }
+    container.querySelectorAll('[data-promo-pick]').forEach(btn => {
+      btn.addEventListener('click', () => triggerApply(btn.dataset.promoPick));
+    });
   },
 
   currentQuote() {
     const routes = this.segments.map(seg => this.selectedRoute(seg));
     if (routes.some(r => !r)) return null;
-    return quote(routes, this.state.passengers, this.state.tier, this.state.pricing);
+    return quote(routes, this.state.passengers, this.state.tier, this.state.pricing, this.evaluatedVoucher());
   },
 
-  quoteHtml() {
+  quoteHtml(order) {
     const q = this.currentQuote();
     if (!q) return '';
-    let html = '<div class="quote"><h3>' + t('priceBreakdown') + '</h3>';
+    const canBook = !order || order.valid;
+    let html = '<div class="quote"><h3>' + t('priceBreakdown') + '</h3>' +
+      this.promoBoxHtml('sum');
     for (const line of q.lines) {
       html += '<div class="summary-row"><span>' + t('pax_' + line.type) + ' × ' + line.count + '</span><b>' + formatMoney(line.amount) + '</b></div>';
     }
     if (q.promoSaving > 0) {
       html += '<div class="summary-row promo"><span>' + t('promoSaving') + '</span><b>−' + formatMoney(q.promoSaving) + '</b></div>';
     }
+    if (q.voucherDiscount > 0) {
+      html += '<div class="summary-row promo"><span>' + t('voucherDiscount', { code: esc(q.voucherCode), p: q.voucherPercent }) + '</span><b>−' + formatMoney(q.voucherDiscount) + '</b></div>';
+    }
     if (q.tierDiscount > 0) {
       html += '<div class="summary-row promo"><span>' + t('memberDiscount', { tier: t('tier_' + q.tier), p: q.tierPercent }) + '</span><b>−' + formatMoney(q.tierDiscount) + '</b></div>';
     }
     html += '<div class="summary-row grand"><span>' + t('grandTotal') + '</span><b>' + formatMoney(q.total) + '</b></div>';
-    html += '<button type="button" id="bookBtn" class="primary-btn book-btn">' + t('book') + '</button></div>';
+    html += '<button type="button" id="bookBtn" class="primary-btn book-btn"' + (canBook ? '' : ' disabled') + '>' + t('book') + '</button></div>';
     return html;
   },
 
@@ -527,17 +674,24 @@ const App = {
   },
 
   bookingDraft() {
+    const order = this.tripOrderCheck();
+    if (!order.valid) return null;
     const q = this.currentQuote();
     if (!q) return null;
     return {
       fareClass: this.state.fareClass,
       passengers: { ...this.state.passengers },
       tier: this.state.tier,
+      promoCode: q.voucherCode || null,
       segments: this.segments.map(seg => ({
         from: seg.from, to: seg.to, date: seg.date, kind: seg.kind,
         legs: this.selectedRoute(seg).legs.map(leg => this.legRecord(leg))
       })),
-      quote: { lines: q.lines, subtotal: q.subtotal, tierPercent: q.tierPercent, tierDiscount: q.tierDiscount, promoSaving: q.promoSaving, total: q.total },
+      quote: {
+        lines: q.lines, subtotal: q.subtotal, tierPercent: q.tierPercent, tierDiscount: q.tierDiscount,
+        promoSaving: q.promoSaving, voucherCode: q.voucherCode, voucherPercent: q.voucherPercent,
+        voucherDiscount: q.voucherDiscount, total: q.total
+      },
       total: q.total
     };
   },
@@ -607,6 +761,8 @@ const App = {
     let html = '';
     route.legs.forEach((leg, i) => {
       const canClose = leg.to !== seg.to && !fixed.includes(leg.to);
+      const fc = leg.fareClass || this.state.fareClass || 'economy';
+      const seatInfo = buildSeatMap(leg, fc, Store.occupiedSeatsFor(leg, fc));
       html +=
         '<div class="leg' + (leg.delayed || leg.surged ? ' leg-affected' : '') + '">' +
           '<div class="leg-head"><span class="leg-airline">' + leg.airline + '</span><span>' + leg.id + ' · ' + this.shortDate(leg.date) + '</span></div>' +
@@ -622,7 +778,9 @@ const App = {
               (leg.delayed ? '<span class="tag tag-warn">' + t('delayedTag') + '</span> ' : '') +
               (leg.surged ? '<span class="tag tag-warn">' + t('surgedTag') + '</span> ' : '') +
               (leg.promo ? '<span class="tag tag-promo">' + t('promoTag', { p: leg.promo.percent }) + '</span> ' : '') +
-              '<span class="tag">' + t('fc_' + (leg.fareClass || 'economy')) + '</span>' +
+              '<span class="tag">' + t('fc_' + fc) + '</span> ' +
+              '<span class="tag tag-seats' + (seatInfo.availableCount < requiredSeatCount(this.state.passengers) ? ' tag-warn' : '') + '">' +
+                t('seatsLeftShort', { avail: seatInfo.availableCount, total: seatInfo.totalCount }) + '</span>' +
             '</span>' +
             '<span class="leg-price">' + (leg.promo ? '<s>' + formatMoney(leg.listPrice) + '</s> ' : '') + formatMoney(leg.price) + '</span>' +
           '</div>' +
