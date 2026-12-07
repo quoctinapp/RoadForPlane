@@ -12,7 +12,7 @@ Project: `onlinejudge-23604` (config nằm ở `data/scripts/user/firebase-confi
    rồi mở http://localhost:8000
 5. Tạo tài khoản admin đầu tiên: bấm **Đăng nhập → Đăng ký** trên web, sau đó vào Firestore Console →
    collection `users` → document của tài khoản đó → sửa trường `role` từ `customer` thành `admin`.
-6. Đăng nhập lại bằng tài khoản admin → **Quản trị** → **Khởi tạo dữ liệu mẫu** để đưa 22 sân bay, tuyến bay
+6. Đăng nhập lại bằng tài khoản admin → **Quản trị** → **Khởi tạo dữ liệu mẫu** để đưa 40 sân bay (Việt Nam & Đông Nam Á), tuyến bay
    và cấu hình giá lên Firestore.
 
 Khi chưa cấu hình xong (hoặc mất mạng), web vẫn chạy bằng dữ liệu mặc định nhưng không có đăng nhập, đặt vé, quản trị.

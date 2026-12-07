@@ -26,18 +26,18 @@ const MapView = {
 
   init(elementId) {
     this.map = L.map(elementId, { zoomControl: true, attributionControl: true })
-      .setView([16.0, 106.8], 6);
+      .setView([10.5, 108.5], 5);
 
     const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
     this.baseLayers = {
       satellite: L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri', maxZoom: 10, minZoom: 5, className: 'tiles-satellite'
+        attribution: 'Tiles &copy; Esri', maxZoom: 11, minZoom: 3, className: 'tiles-satellite'
       }),
       dark: L.tileLayer(esri + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri', maxZoom: 10, minZoom: 5
+        attribution: 'Tiles &copy; Esri', maxZoom: 11, minZoom: 3
       }),
       light: L.tileLayer(esri + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri', maxZoom: 10, minZoom: 5
+        attribution: 'Tiles &copy; Esri', maxZoom: 11, minZoom: 3
       })
     };
     this.baseLayers.satellite.addTo(this.map);
@@ -155,8 +155,9 @@ const MapView = {
         el.querySelector('.label').innerHTML =
           '<span class="code">' + city.code + '</span><span class="name"> · ' + city.name[currentLang] + '</span>';
       }
+      const extra = city.region === 'sea' && city.province ? ' (' + city.province + ')' : '';
       this.markers[city.code].unbindTooltip().bindTooltip(
-        city.name[currentLang] + ' (' + city.code + ') – ' + city.airport,
+        city.name[currentLang] + ' (' + city.code + ') – ' + city.airport + extra,
         { direction: 'top', offset: [0, -8], className: 'arc-tip' }
       );
     }

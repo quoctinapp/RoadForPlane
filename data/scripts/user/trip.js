@@ -35,9 +35,9 @@ function solveSegment(cityCodes, flights, segment, mode, incidents, maxLegs) {
   return { graph: graph, result: result, routes: routes };
 }
 
-function reroute(route, legIndex, graph, target) {
+function reroute(route, legIndex, graph, target, recordSteps = true) {
   const at = route.path[legIndex];
-  const result = dijkstra(graph, at, target);
+  const result = dijkstra(graph, at, target, recordSteps);
   if (!result.path.length) return { at: at, result: result, newRoute: null };
   const flown = route.legs.slice(0, legIndex);
   return { at: at, result: result, newRoute: routeFromLegs(route.path[0], flown.concat(result.legs)) };

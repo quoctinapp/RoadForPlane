@@ -43,7 +43,7 @@ for (let day = 1; day <= days; day++) {
       const expected = bellmanFord(graph, from);
       for (const to of codes) {
         if (from === to) continue;
-        const result = dijkstra(graph, from, to);
+        const result = dijkstra(graph, from, to, false);
         assert.strictEqual(result.total, expected[to], `${mode} ${date} ${from}->${to}`);
         checks++;
         if (result.total === Infinity) continue;
@@ -105,14 +105,14 @@ for (let day = 1; day <= days; day++) {
   for (const from of codes) {
     for (const to of codes) {
       if (from === to) continue;
-      const r = dijkstra(g, from, to);
+      const r = dijkstra(g, from, to, false);
       if (r.legs.length < 2) continue;
       const route = trip.routeFromLegs(from, r.legs);
       const legIndex = 1;
       const leg = route.legs[legIndex];
       const incidents = [{ type: 'cancel', from: leg.from, to: leg.to, date: d }];
       const g2 = buildGraph(codes, flightsOn(d), d, 'price', incidents);
-      const out = trip.reroute(route, legIndex, g2, to);
+      const out = trip.reroute(route, legIndex, g2, to, false);
       assert.strictEqual(out.at, leg.from);
       if (!out.newRoute) continue;
       assert.deepStrictEqual(out.newRoute.legs.slice(0, legIndex), route.legs.slice(0, legIndex));

@@ -40,9 +40,13 @@ const App = {
   },
 
   cityOptions() {
-    return this.codes
-      .map(code => '<option value="' + code + '">' + cityName(code) + ' (' + code + ')</option>')
-      .join('');
+    const vn = CITIES.filter(c => c.region !== 'sea');
+    const sea = CITIES.filter(c => c.region === 'sea');
+    const opt = (c) => '<option value="' + c.code + '">' + cityName(c.code) + ' (' + c.code + ')' +
+      (c.region === 'sea' && c.province ? ' – ' + esc(c.province) : '') + '</option>';
+    if (!sea.length) return vn.map(opt).join('');
+    return '<optgroup label="' + esc(t('regionVietnam')) + '">' + vn.map(opt).join('') + '</optgroup>' +
+      '<optgroup label="' + esc(t('regionSEA')) + '">' + sea.map(opt).join('') + '</optgroup>';
   },
 
   fillSelects() {
@@ -423,7 +427,7 @@ const App = {
       let total = Infinity;
       if (seg.from !== seg.to) {
         const graph = buildGraph(this.codes, this.flightsFor(date), date, mode, incidents);
-        total = dijkstra(graph, seg.from, seg.to).total;
+        total = dijkstra(graph, seg.from, seg.to, false).total;
       }
       values.push({ day: day, date: date, total: total });
     }
