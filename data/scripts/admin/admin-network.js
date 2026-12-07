@@ -49,7 +49,7 @@ const AdminAirports = {
       );
 
     document.getElementById('seedBtn').addEventListener('click', () => {
-      if (confirm(t('seedConfirm'))) Admin.run(Store.seedDefaults(), 'seedDone');
+      if (confirm(t('seedConfirm', { n: DEFAULT_AIRPORTS.length }))) Admin.run(Store.seedDefaults(), 'seedDone');
     });
     document.getElementById('airportForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -68,8 +68,8 @@ const AdminAirports = {
   },
 
   initPickMap(a) {
-    this.pickMap = L.map('pickMap', { attributionControl: false }).setView([16, 107.5], 5);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 10 }).addTo(this.pickMap);
+    this.pickMap = L.map('pickMap', { attributionControl: false }).setView([10.5, 108.5], 4);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 10, minZoom: 3 }).addTo(this.pickMap);
     for (const x of Store.airports) {
       L.circleMarker([x.lat, x.lng], { radius: 4, color: '#3b82f6', weight: 1, fillOpacity: 0.8 })
         .bindTooltip(esc(x.code)).addTo(this.pickMap);
@@ -105,7 +105,7 @@ const AdminAirports = {
     if (!/^[A-Z]{3}$/.test(code)) return Admin.notify(t('codeInvalid'));
     if (!this.editing && Store.airports.some(x => x.code === code)) return Admin.notify(t('routeExists'));
     if (!data.name.vi || !data.province || !data.airport || !Admin.value('apLat') || !Admin.value('apLng')) return Admin.notify(t('required'));
-    if (data.lat < 7 || data.lat > 24 || data.lng < 101 || data.lng > 118) return Admin.notify(t('coordInvalid'));
+    if (data.lat < -12 || data.lat > 29 || data.lng < 92 || data.lng > 142) return Admin.notify(t('coordInvalid'));
     Admin.run(Store.saveDoc('airports', code, data), 'saved').then(() => { this.editing = null; });
   },
 

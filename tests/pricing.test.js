@@ -86,6 +86,8 @@ assert.ok(!flightsOn(date).some(f => f.from === 'DAD' || f.to === 'DAD'));
 rebuildNetwork(DEFAULT_AIRPORTS, defaultRouteDefs().map(r => r.a === 'HAN' && r.b === 'SGN' ? { ...r, priceOverride: 900000 } : r));
 assert.strictEqual(data.ROUTES.find(r => r.a === 'HAN' && r.b === 'SGN').price, 900000);
 rebuildNetwork(DEFAULT_AIRPORTS, defaultRouteDefs());
-assert.strictEqual(data.FLIGHTS.length, 6863);
+assert.strictEqual(data.CITIES.length, 40);
+assert.ok(data.getCity('BKK') && data.getCity('SIN') && data.getCity('DPS') && data.getCity('DIL'));
+assert.strictEqual(data.FLIGHTS.length, 18031);
 
 console.log('OK: pricing, fare classes, time slots, promotions, quote, network rebuild.');

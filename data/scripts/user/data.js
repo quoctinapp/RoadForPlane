@@ -2,28 +2,48 @@ const DATA_YEAR = 2026;
 const DATA_MONTH = 12;
 
 const DEFAULT_AIRPORTS = [
-  { code: 'HAN', name: { vi: 'Hà Nội', en: 'Hanoi' }, airport: 'Nội Bài', province: 'Hà Nội', lat: 21.2187, lng: 105.8042, label: 'left' },
-  { code: 'HPH', name: { vi: 'Hải Phòng', en: 'Hai Phong' }, airport: 'Cát Bi', province: 'Hải Phòng', lat: 20.8194, lng: 106.7250, label: 'right' },
-  { code: 'VDO', name: { vi: 'Quảng Ninh', en: 'Quang Ninh' }, airport: 'Vân Đồn', province: 'Quảng Ninh', lat: 21.1178, lng: 107.4142, label: 'right' },
-  { code: 'DIN', name: { vi: 'Điện Biên', en: 'Dien Bien' }, airport: 'Điện Biên Phủ', province: 'Điện Biên', lat: 21.3975, lng: 103.0078, label: 'right' },
-  { code: 'THD', name: { vi: 'Thanh Hóa', en: 'Thanh Hoa' }, airport: 'Thọ Xuân', province: 'Thanh Hóa', lat: 19.9017, lng: 105.4678, label: 'left' },
-  { code: 'VII', name: { vi: 'Vinh', en: 'Vinh' }, airport: 'Vinh', province: 'Nghệ An', lat: 18.7376, lng: 105.6708, label: 'left' },
-  { code: 'VDH', name: { vi: 'Đồng Hới', en: 'Dong Hoi' }, airport: 'Đồng Hới', province: 'Quảng Trị', lat: 17.5150, lng: 106.5906, label: 'left' },
-  { code: 'HUI', name: { vi: 'Huế', en: 'Hue' }, airport: 'Phú Bài', province: 'Huế', lat: 16.4015, lng: 107.7026, label: 'left' },
-  { code: 'DAD', name: { vi: 'Đà Nẵng', en: 'Da Nang' }, airport: 'Đà Nẵng', province: 'Đà Nẵng', lat: 16.0439, lng: 108.1994, label: 'right' },
-  { code: 'VCL', name: { vi: 'Chu Lai', en: 'Chu Lai' }, airport: 'Chu Lai', province: 'Đà Nẵng', lat: 15.4033, lng: 108.7061, label: 'right' },
-  { code: 'UIH', name: { vi: 'Quy Nhơn', en: 'Quy Nhon' }, airport: 'Phù Cát', province: 'Gia Lai', lat: 13.9550, lng: 109.0422, label: 'right' },
-  { code: 'PXU', name: { vi: 'Pleiku', en: 'Pleiku' }, airport: 'Pleiku', province: 'Gia Lai', lat: 14.0045, lng: 108.0172, label: 'left' },
-  { code: 'TBB', name: { vi: 'Tuy Hòa', en: 'Tuy Hoa' }, airport: 'Tuy Hòa', province: 'Đắk Lắk', lat: 13.0496, lng: 109.3337, label: 'right' },
-  { code: 'BMV', name: { vi: 'Buôn Ma Thuột', en: 'Buon Ma Thuot' }, airport: 'Buôn Ma Thuột', province: 'Đắk Lắk', lat: 12.6683, lng: 108.1203, label: 'left' },
-  { code: 'CXR', name: { vi: 'Nha Trang', en: 'Nha Trang' }, airport: 'Cam Ranh', province: 'Khánh Hòa', lat: 11.9982, lng: 109.2194, label: 'right' },
-  { code: 'DLI', name: { vi: 'Đà Lạt', en: 'Da Lat' }, airport: 'Liên Khương', province: 'Lâm Đồng', lat: 11.7500, lng: 108.3667, label: 'left' },
-  { code: 'SGN', name: { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' }, airport: 'Tân Sơn Nhất', province: 'TP. Hồ Chí Minh', lat: 10.8188, lng: 106.6519, label: 'right' },
-  { code: 'VCS', name: { vi: 'Côn Đảo', en: 'Con Dao' }, airport: 'Côn Đảo', province: 'TP. Hồ Chí Minh', lat: 8.7318, lng: 106.6330, label: 'right' },
-  { code: 'VCA', name: { vi: 'Cần Thơ', en: 'Can Tho' }, airport: 'Cần Thơ', province: 'Cần Thơ', lat: 10.0851, lng: 105.7117, label: 'right' },
-  { code: 'VKG', name: { vi: 'Rạch Giá', en: 'Rach Gia' }, airport: 'Rạch Giá', province: 'An Giang', lat: 9.9580, lng: 105.1324, label: 'left' },
-  { code: 'PQC', name: { vi: 'Phú Quốc', en: 'Phu Quoc' }, airport: 'Phú Quốc', province: 'An Giang', lat: 10.1698, lng: 103.9931, label: 'left' },
-  { code: 'CAH', name: { vi: 'Cà Mau', en: 'Ca Mau' }, airport: 'Cà Mau', province: 'Cà Mau', lat: 9.1777, lng: 105.1777, label: 'left' }
+  // Việt Nam (22 sân bay)
+  { code: 'HAN', name: { vi: 'Hà Nội', en: 'Hanoi' }, airport: 'Nội Bài', province: 'Hà Nội', region: 'vn', lat: 21.2187, lng: 105.8042, label: 'left' },
+  { code: 'HPH', name: { vi: 'Hải Phòng', en: 'Hai Phong' }, airport: 'Cát Bi', province: 'Hải Phòng', region: 'vn', lat: 20.8194, lng: 106.7250, label: 'right' },
+  { code: 'VDO', name: { vi: 'Quảng Ninh', en: 'Quang Ninh' }, airport: 'Vân Đồn', province: 'Quảng Ninh', region: 'vn', lat: 21.1178, lng: 107.4142, label: 'right' },
+  { code: 'DIN', name: { vi: 'Điện Biên', en: 'Dien Bien' }, airport: 'Điện Biên Phủ', province: 'Điện Biên', region: 'vn', lat: 21.3975, lng: 103.0078, label: 'right' },
+  { code: 'THD', name: { vi: 'Thanh Hóa', en: 'Thanh Hoa' }, airport: 'Thọ Xuân', province: 'Thanh Hóa', region: 'vn', lat: 19.9017, lng: 105.4678, label: 'left' },
+  { code: 'VII', name: { vi: 'Vinh', en: 'Vinh' }, airport: 'Vinh', province: 'Nghệ An', region: 'vn', lat: 18.7376, lng: 105.6708, label: 'left' },
+  { code: 'VDH', name: { vi: 'Đồng Hới', en: 'Dong Hoi' }, airport: 'Đồng Hới', province: 'Quảng Trị', region: 'vn', lat: 17.5150, lng: 106.5906, label: 'left' },
+  { code: 'HUI', name: { vi: 'Huế', en: 'Hue' }, airport: 'Phú Bài', province: 'Huế', region: 'vn', lat: 16.4015, lng: 107.7026, label: 'left' },
+  { code: 'DAD', name: { vi: 'Đà Nẵng', en: 'Da Nang' }, airport: 'Đà Nẵng', province: 'Đà Nẵng', region: 'vn', lat: 16.0439, lng: 108.1994, label: 'right' },
+  { code: 'VCL', name: { vi: 'Chu Lai', en: 'Chu Lai' }, airport: 'Chu Lai', province: 'Đà Nẵng', region: 'vn', lat: 15.4033, lng: 108.7061, label: 'right' },
+  { code: 'UIH', name: { vi: 'Quy Nhơn', en: 'Quy Nhon' }, airport: 'Phù Cát', province: 'Gia Lai', region: 'vn', lat: 13.9550, lng: 109.0422, label: 'right' },
+  { code: 'PXU', name: { vi: 'Pleiku', en: 'Pleiku' }, airport: 'Pleiku', province: 'Gia Lai', region: 'vn', lat: 14.0045, lng: 108.0172, label: 'left' },
+  { code: 'TBB', name: { vi: 'Tuy Hòa', en: 'Tuy Hoa' }, airport: 'Tuy Hòa', province: 'Đắk Lắk', region: 'vn', lat: 13.0496, lng: 109.3337, label: 'right' },
+  { code: 'BMV', name: { vi: 'Buôn Ma Thuột', en: 'Buon Ma Thuot' }, airport: 'Buôn Ma Thuột', province: 'Đắk Lắk', region: 'vn', lat: 12.6683, lng: 108.1203, label: 'left' },
+  { code: 'CXR', name: { vi: 'Nha Trang', en: 'Nha Trang' }, airport: 'Cam Ranh', province: 'Khánh Hòa', region: 'vn', lat: 11.9982, lng: 109.2194, label: 'right' },
+  { code: 'DLI', name: { vi: 'Đà Lạt', en: 'Da Lat' }, airport: 'Liên Khương', province: 'Lâm Đồng', region: 'vn', lat: 11.7500, lng: 108.3667, label: 'left' },
+  { code: 'SGN', name: { vi: 'TP. Hồ Chí Minh', en: 'Ho Chi Minh City' }, airport: 'Tân Sơn Nhất', province: 'TP. Hồ Chí Minh', region: 'vn', lat: 10.8188, lng: 106.6519, label: 'right' },
+  { code: 'VCS', name: { vi: 'Côn Đảo', en: 'Con Dao' }, airport: 'Côn Đảo', province: 'TP. Hồ Chí Minh', region: 'vn', lat: 8.7318, lng: 106.6330, label: 'right' },
+  { code: 'VCA', name: { vi: 'Cần Thơ', en: 'Can Tho' }, airport: 'Cần Thơ', province: 'Cần Thơ', region: 'vn', lat: 10.0851, lng: 105.7117, label: 'right' },
+  { code: 'VKG', name: { vi: 'Rạch Giá', en: 'Rach Gia' }, airport: 'Rạch Giá', province: 'An Giang', region: 'vn', lat: 9.9580, lng: 105.1324, label: 'left' },
+  { code: 'PQC', name: { vi: 'Phú Quốc', en: 'Phu Quoc' }, airport: 'Phú Quốc', province: 'An Giang', region: 'vn', lat: 10.1698, lng: 103.9931, label: 'left' },
+  { code: 'CAH', name: { vi: 'Cà Mau', en: 'Ca Mau' }, airport: 'Cà Mau', province: 'Cà Mau', region: 'vn', lat: 9.1777, lng: 105.1777, label: 'left' },
+  // Đông Nam Á (18 sân bay quốc tế)
+  { code: 'BKK', name: { vi: 'Bangkok', en: 'Bangkok' }, airport: 'Suvarnabhumi', province: 'Thái Lan', region: 'sea', lat: 13.6900, lng: 100.7501, label: 'left' },
+  { code: 'CNX', name: { vi: 'Chiang Mai', en: 'Chiang Mai' }, airport: 'Chiang Mai', province: 'Thái Lan', region: 'sea', lat: 18.7668, lng: 98.9626, label: 'left' },
+  { code: 'HKT', name: { vi: 'Phuket', en: 'Phuket' }, airport: 'Phuket', province: 'Thái Lan', region: 'sea', lat: 8.1132, lng: 98.3169, label: 'left' },
+  { code: 'SIN', name: { vi: 'Singapore', en: 'Singapore' }, airport: 'Changi', province: 'Singapore', region: 'sea', lat: 1.3644, lng: 103.9915, label: 'right' },
+  { code: 'KUL', name: { vi: 'Kuala Lumpur', en: 'Kuala Lumpur' }, airport: 'KLIA', province: 'Malaysia', region: 'sea', lat: 2.7456, lng: 101.7072, label: 'left' },
+  { code: 'PEN', name: { vi: 'Penang', en: 'Penang' }, airport: 'Penang', province: 'Malaysia', region: 'sea', lat: 5.2971, lng: 100.2769, label: 'left' },
+  { code: 'BKI', name: { vi: 'Kota Kinabalu', en: 'Kota Kinabalu' }, airport: 'Kota Kinabalu', province: 'Malaysia', region: 'sea', lat: 5.9372, lng: 116.0512, label: 'right' },
+  { code: 'CGK', name: { vi: 'Jakarta', en: 'Jakarta' }, airport: 'Soekarno-Hatta', province: 'Indonesia', region: 'sea', lat: -6.1256, lng: 106.6559, label: 'left' },
+  { code: 'DPS', name: { vi: 'Bali', en: 'Bali' }, airport: 'Ngurah Rai', province: 'Indonesia', region: 'sea', lat: -8.7482, lng: 115.1672, label: 'right' },
+  { code: 'MNL', name: { vi: 'Manila', en: 'Manila' }, airport: 'Ninoy Aquino', province: 'Philippines', region: 'sea', lat: 14.5086, lng: 121.0194, label: 'right' },
+  { code: 'CEB', name: { vi: 'Cebu', en: 'Cebu' }, airport: 'Mactan-Cebu', province: 'Philippines', region: 'sea', lat: 10.3075, lng: 123.9794, label: 'right' },
+  { code: 'PNH', name: { vi: 'Phnom Penh', en: 'Phnom Penh' }, airport: 'Phnom Penh', province: 'Campuchia', region: 'sea', lat: 11.5466, lng: 104.8441, label: 'left' },
+  { code: 'SAI', name: { vi: 'Siem Reap', en: 'Siem Reap' }, airport: 'Siem Reap–Angkor', province: 'Campuchia', region: 'sea', lat: 13.3690, lng: 104.2225, label: 'top' },
+  { code: 'VTE', name: { vi: 'Viêng Chăn', en: 'Vientiane' }, airport: 'Wattay', province: 'Lào', region: 'sea', lat: 17.9883, lng: 102.5633, label: 'left' },
+  { code: 'LPQ', name: { vi: 'Luang Prabang', en: 'Luang Prabang' }, airport: 'Luang Prabang', province: 'Lào', region: 'sea', lat: 19.8973, lng: 102.1608, label: 'left' },
+  { code: 'RGN', name: { vi: 'Yangon', en: 'Yangon' }, airport: 'Yangon', province: 'Myanmar', region: 'sea', lat: 16.9073, lng: 96.1332, label: 'left' },
+  { code: 'BWN', name: { vi: 'Bandar Seri Begawan', en: 'Bandar Seri Begawan' }, airport: 'Brunei', province: 'Brunei', region: 'sea', lat: 4.9442, lng: 114.9283, label: 'left' },
+  { code: 'DIL', name: { vi: 'Dili', en: 'Dili' }, airport: 'Presidente Nicolau Lobato', province: 'Đông Timor', region: 'sea', lat: -8.5466, lng: 125.5247, label: 'right' }
 ];
 
 const AIRLINES = [
@@ -34,6 +54,7 @@ const AIRLINES = [
 ];
 
 const DEFAULT_ROUTE_PAIRS = [
+  // Nội địa Việt Nam
   'HAN-SGN', 'HAN-DAD', 'HAN-HUI', 'HAN-DIN', 'HAN-VCL', 'HAN-UIH', 'HAN-PXU', 'HAN-TBB',
   'HAN-BMV', 'HAN-CXR', 'HAN-DLI', 'HAN-VCA', 'HAN-PQC', 'HAN-VCS',
   'SGN-HPH', 'SGN-VDO', 'SGN-THD', 'SGN-VII', 'SGN-VDH', 'SGN-HUI', 'SGN-DAD', 'SGN-VCL',
@@ -43,7 +64,25 @@ const DEFAULT_ROUTE_PAIRS = [
   'HPH-CXR', 'HPH-PQC', 'HPH-BMV', 'HPH-DLI', 'HPH-VCA', 'HPH-UIH', 'HPH-PXU',
   'VII-DLI', 'VII-BMV', 'VII-PXU', 'VII-CXR', 'VII-PQC',
   'THD-DLI', 'THD-CXR', 'THD-BMV', 'THD-PQC',
-  'VCA-PQC', 'VCA-VCS'
+  'VCA-PQC', 'VCA-VCS',
+  // Việt Nam <-> Đông Nam Á
+  'SGN-BKK', 'SGN-HKT', 'SGN-SIN', 'SGN-KUL', 'SGN-PEN', 'SGN-CGK', 'SGN-DPS',
+  'SGN-MNL', 'SGN-PNH', 'SGN-SAI', 'SGN-VTE', 'SGN-RGN', 'SGN-BWN',
+  'HAN-BKK', 'HAN-CNX', 'HAN-SIN', 'HAN-KUL', 'HAN-CGK', 'HAN-DPS',
+  'HAN-MNL', 'HAN-PNH', 'HAN-SAI', 'HAN-VTE', 'HAN-LPQ', 'HAN-RGN',
+  'DAD-BKK', 'DAD-CNX', 'DAD-SIN', 'DAD-KUL', 'DAD-SAI', 'DAD-VTE', 'DAD-MNL',
+  'PQC-BKK', 'PQC-SIN', 'PQC-KUL',
+  'CXR-BKK', 'CXR-KUL',
+  // Nội khu Đông Nam Á
+  'BKK-CNX', 'BKK-HKT', 'CNX-HKT', 'BKK-SIN', 'BKK-KUL', 'BKK-PEN', 'BKK-CGK',
+  'BKK-DPS', 'BKK-MNL', 'BKK-PNH', 'BKK-SAI', 'BKK-VTE', 'BKK-LPQ', 'BKK-RGN',
+  'SIN-KUL', 'SIN-PEN', 'SIN-BKI', 'SIN-CGK', 'SIN-DPS', 'SIN-MNL', 'SIN-CEB',
+  'SIN-PNH', 'SIN-SAI', 'SIN-RGN', 'SIN-BWN', 'SIN-HKT', 'SIN-DIL',
+  'KUL-PEN', 'KUL-BKI', 'KUL-CGK', 'KUL-DPS', 'KUL-MNL', 'KUL-CEB',
+  'KUL-PNH', 'KUL-SAI', 'KUL-RGN', 'KUL-BWN', 'KUL-HKT', 'KUL-VTE',
+  'CGK-DPS', 'CGK-MNL', 'CGK-BWN', 'DPS-DIL',
+  'MNL-CEB', 'MNL-BKI', 'MNL-BWN', 'CEB-BKI',
+  'PNH-SAI', 'PNH-VTE', 'VTE-LPQ', 'BKI-BWN', 'CNX-LPQ', 'CNX-RGN'
 ];
 
 const PRICE_BASE = 300000;
@@ -183,15 +222,19 @@ function rebuildNetwork(airports, routeDefs) {
   for (const airport of airports.filter(valid)) {
     const clean = (text) => String(text == null ? '' : text).replace(/[<>"'&]/g, '');
     const name = airport.name && airport.name.vi ? airport.name : { vi: airport.code, en: airport.code };
+    const lat = Number(airport.lat);
+    const lng = Number(airport.lng);
+    const inferredRegion = airport.region || (lat >= 8 && lat <= 23.5 && lng >= 102 && lng <= 110 ? 'vn' : 'sea');
     CITIES.push({
       label: 'right',
       ...airport,
       code: clean(airport.code),
       airport: clean(airport.airport || airport.code),
       province: clean(airport.province),
+      region: inferredRegion,
       name: { vi: clean(name.vi), en: clean(name.en || name.vi) },
-      lat: Number(airport.lat),
-      lng: Number(airport.lng)
+      lat: lat,
+      lng: lng
     });
   }
 

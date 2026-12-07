@@ -1,4 +1,4 @@
-function dijkstra(graph, source, target) {
+function dijkstra(graph, source, target, recordSteps = true) {
   const dist = {};
   const prev = {};
   const prevEdge = {};
@@ -14,7 +14,7 @@ function dijkstra(graph, source, target) {
     visited[v] = false;
   }
   dist[source] = 0;
-  steps.push({ type: 'init', source: source, ...snapshot() });
+  if (recordSteps) steps.push({ type: 'init', source: source, ...snapshot() });
 
   while (true) {
     let u = null;
@@ -27,14 +27,14 @@ function dijkstra(graph, source, target) {
     if (u === null) break;
 
     visited[u] = true;
-    steps.push({ type: 'select', u: u, d: dist[u], ...snapshot() });
+    if (recordSteps) steps.push({ type: 'select', u: u, d: dist[u], ...snapshot() });
 
     if (u === target) break;
 
     for (const edge of graph.adj[u]) {
       const v = edge.to;
       if (visited[v]) {
-        steps.push({ type: 'skip', u: u, v: v, ...snapshot() });
+        if (recordSteps) steps.push({ type: 'skip', u: u, v: v, ...snapshot() });
         continue;
       }
       const oldDist = dist[v];
@@ -45,10 +45,12 @@ function dijkstra(graph, source, target) {
         prev[v] = u;
         prevEdge[v] = edge;
       }
-      steps.push({
-        type: 'relax', u: u, v: v, w: edge.weight,
-        oldDist: oldDist, newDist: newDist, updated: updated, ...snapshot()
-      });
+      if (recordSteps) {
+        steps.push({
+          type: 'relax', u: u, v: v, w: edge.weight,
+          oldDist: oldDist, newDist: newDist, updated: updated, ...snapshot()
+        });
+      }
     }
   }
 
@@ -59,8 +61,8 @@ function dijkstra(graph, source, target) {
       path.unshift(v);
       if (prevEdge[v]) legs.unshift(prevEdge[v].flight);
     }
-    steps.push({ type: 'path', path: path.slice(), total: dist[target], ...snapshot() });
-  } else {
+    if (recordSteps) steps.push({ type: 'path', path: path.slice(), total: dist[target], ...snapshot() });
+  } else if (recordSteps) {
     steps.push({ type: 'unreachable', ...snapshot() });
   }
 
