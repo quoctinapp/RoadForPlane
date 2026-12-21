@@ -164,12 +164,18 @@
         <button type="button" data-tab="register" data-i18n="register"></button>
       </div>
       <form id="authForm" class="modal-form" novalidate>
+        <p class="auth-reset-intro reset-only" data-i18n="resetIntro" hidden></p>
         <label class="field reg-only"><span data-i18n="fullName"></span><input id="authName" maxlength="60" autocomplete="name"></label>
         <label class="field"><span>Email</span><input id="authEmail" type="email" required autocomplete="email"></label>
-        <label class="field">
+        <label class="field" id="authPasswordField">
           <span data-i18n="password"></span>
           <input id="authPassword" type="password" required minlength="6" autocomplete="current-password">
           <small class="field-hint reg-only" data-i18n="authPasswordHint"></small>
+        </label>
+        <button type="button" id="authForgotBtn" class="auth-link login-only" data-i18n="forgotPassword"></button>
+        <label class="field reset-only" hidden>
+          <span data-i18n="resetNote"></span>
+          <textarea id="authResetNote" maxlength="300" rows="2"></textarea>
         </label>
         <label class="field reg-only"><span data-i18n="confirmPassword"></span><input id="authConfirmPassword" type="password" autocomplete="new-password"></label>
         <label class="field reg-only">
@@ -178,16 +184,18 @@
           <small class="field-hint reg-only" data-i18n="authPhoneHint"></small>
         </label>
         <p id="authError" class="message warn" hidden></p>
+        <p id="authInfo" class="message ok-box" hidden></p>
         <button type="submit" id="authSubmit" class="primary-btn"></button>
+        <button type="button" id="authBackToLogin" class="auth-link reset-only" data-i18n="resetBack" hidden></button>
       </form>
     </div>
   </div>
   <div id="bookModal" class="modal" hidden>
     <div class="modal-box wide">
       <button type="button" class="modal-close" data-close-modal="bookModal" data-i18n-title="close">✕</button>
-      <h2 data-i18n="bookTitle"></h2>
+      <h2 id="bookTitle" data-i18n="bookTitle"></h2>
       <div id="bookBody"></div>
-      <button type="button" id="bookConfirmBtn" class="primary-btn book-btn" data-i18n="bookConfirm"></button>
+      <button type="button" id="bookConfirmBtn" class="primary-btn book-btn"></button>
     </div>
   </div>
   <div id="ticketsModal" class="modal" hidden>
@@ -213,6 +221,7 @@
   <script src="data/scripts/user/pricing.js"></script>
   <script src="data/scripts/user/seats.js"></script>
   <script src="data/scripts/user/trip.js"></script>
+  <script src="data/scripts/user/payment.js"></script>
   <script src="data/scripts/user/store.js"></script>
   <script src="data/scripts/user/map.js"></script>
   <script src="data/scripts/user/simulation.js"></script>
@@ -222,6 +231,7 @@
   <script src="data/scripts/admin/admin-network.js"></script>
   <script src="data/scripts/admin/admin-business.js"></script>
   <script src="data/scripts/admin/admin-bookings.js"></script>
+  <script src="data/scripts/admin/admin-resets.js"></script>
   <script src="data/scripts/user/app.js"></script>
 </body>
 </html>

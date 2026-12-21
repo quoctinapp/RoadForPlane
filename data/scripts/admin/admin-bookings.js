@@ -73,7 +73,10 @@ const AdminBookings = {
           t('fc_' + b.fareClass) + '<br><small class="muted">' + t('passengersCount', { n: (b.passengers.adult || 0) + (b.passengers.child || 0) + (b.passengers.infant || 0) }) + '</small>',
           formatMoney(b.total) +
             (b.promoCode ? '<br><small class="muted">' + t('promoCodeShort', { code: esc(b.promoCode) }) + '</small>' : '') +
-            (b.refund ? '<br><small class="muted">' + t('refundAmount', { amount: formatMoney(b.refund.amount) }) + '</small>' : ''),
+            (b.refund ? '<br><small class="muted">' + t('refundAmount', { amount: formatMoney(b.refund.amount) }) + '</small>' : '') +
+            (paymentStatusOf(b) === 'paid'
+              ? '<br><span class="tag tag-paid">✓ ' + t('payStatus_paid') + '</span> <small class="muted">' + esc(b.payment.reference || '') + ' (' + t('paySimulatedTag') + ')</small>'
+              : '<br><small class="muted">' + t('payStatus_none') + '</small>'),
           Booking.statusBadge(b.status) + (b.affected ? '<br><small class="muted">' + esc(b.affected.text) + '</small>' : ''),
           this.actions(b)
         ])

@@ -19,8 +19,13 @@ thuật toán trên bản đồ 2D.
 - **Khung giờ cất cánh**: Sáng / Chiều / Tối; giao diện **sáng/tối**.
 - **Khách hàng**: người lớn / trẻ em / em bé và hạng thành viên Thường / Bạc / Vàng / Bạch kim (giảm giá theo hạng).
 - **Tài khoản (Firebase Auth)**, **đặt vé**, **Vé của tôi**, **đổi chuyến / hoàn vé** khi gặp sự cố.
+- **Thanh toán chuyển khoản mô phỏng**: sau khi chọn ghế, khách thấy thông tin chuyển khoản (ngân hàng giả, mã QR minh họa,
+  nội dung chuyển khoản theo mã vé) và bấm "Tôi đã chuyển khoản" để vé chuyển sang "Đã thanh toán". Không có tiền thật,
+  không thu thông tin thẻ hay tài khoản.
+- **Quên mật khẩu**: khách gửi yêu cầu từ form đăng nhập; quản trị viên xem ở tab "Đặt lại mật khẩu" và bấm gửi email
+  đặt lại (Firebase gửi link để khách tự đặt mật khẩu mới).
 - **Trang quản trị** (`#admin`): sân bay/tỉnh, tuyến bay, sự cố (tự đánh dấu vé bị ảnh hưởng và đề xuất lộ trình mới),
-  khuyến mãi, khách hàng (hạng thành viên, quyền admin), cấu hình giá, quản lý vé (duyệt hoàn tiền).
+  khuyến mãi, khách hàng (hạng thành viên, quyền admin), yêu cầu đặt lại mật khẩu, cấu hình giá, quản lý vé (duyệt hoàn tiền).
 - Song ngữ Tiếng Việt / English.
 
 ## Chạy chương trình
@@ -42,6 +47,7 @@ node tests/dijkstra.test.js
 node tests/pricing.test.js
 node tests/features.test.js
 node tests/logic.test.js
+node tests/payment-reset.test.js
 ```
 So sánh Dijkstra với Bellman–Ford cho mọi cặp sân bay, mọi ngày, cả hai tiêu chí; kiểm tra các loại sự cố và đổi đường bay.
 
@@ -60,11 +66,13 @@ data/
     admin-network.js       Sân bay, tuyến bay, sự cố
     admin-business.js      Khuyến mãi, khách hàng, cấu hình giá
     admin-bookings.js      Quản lý vé, đánh dấu vé bị ảnh hưởng khi có sự cố
+    admin-resets.js        Yêu cầu đặt lại mật khẩu (gửi email đặt lại qua Firebase)
   scripts/user/
     firebase-config.js     Cấu hình Firebase project
     store.js               Đọc/ghi Firestore (realtime), đăng nhập
     account.js             Đăng nhập / đăng ký
-    booking.js             Đặt vé, Vé của tôi, đổi chuyến / hoàn vé
+    booking.js             Đặt vé, thanh toán mô phỏng, Vé của tôi, đổi chuyến / hoàn vé
+    payment.js             Thông tin chuyển khoản mô phỏng, mã QR minh họa
     pricing.js             Hạng vé, khung giờ, khuyến mãi, giá theo hành khách + hạng thành viên
     data.js                22 sân bay, tuyến bay (giá/thời gian theo khoảng cách), lịch bay tháng 12/2026
     graph.js               Dựng đồ thị có hướng, có trọng số (danh sách kề), áp dụng sự cố + chia mức màu theo giá
@@ -81,6 +89,7 @@ tests/dijkstra.test.js     Kiểm thử Dijkstra (so với Bellman–Ford), sự
 tests/pricing.test.js      Kiểm thử giá vé, hạng vé, khung giờ, khuyến mãi, thêm sân bay
 tests/features.test.js     Kiểm thử mã khuyến mãi, sơ đồ ghế, đăng ký, thứ tự ngày khứ hồi
 tests/logic.test.js        Kiểm thử ngày bay khi đổi điểm dừng/khứ hồi, tăng giá, đổi đường giữ đúng hạng vé
+tests/payment-reset.test.js Kiểm thử thanh toán mô phỏng, form quên mật khẩu, danh sách yêu cầu ở trang quản trị
 ```
 
 ## Giả định

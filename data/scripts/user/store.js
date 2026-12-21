@@ -146,6 +146,22 @@ const Store = {
     return this.auth.signOut();
   },
 
+  requestPasswordReset(request) {
+    return this.db.collection('passwordResets').add({
+      email: request.email,
+      note: request.note || '',
+      lang: request.lang === 'en' ? 'en' : 'vi',
+      status: 'pending',
+      createdAt: this.now()
+    });
+  },
+
+  sendPasswordResetEmail(email, lang) {
+    const previous = this.auth.languageCode;
+    this.auth.languageCode = lang === 'en' ? 'en' : 'vi';
+    return this.auth.sendPasswordResetEmail(email).finally(() => { this.auth.languageCode = previous; });
+  },
+
   addIncident(incident) {
     return this.db.collection('incidents').add({ ...incident, createdAt: this.now(), createdBy: this.user ? this.user.uid : null });
   },
@@ -167,8 +183,13 @@ const Store = {
     return JSON.parse(JSON.stringify(value));
   },
 
-  createBooking(booking) {
+  newBookingRef() {
     const ref = this.db.collection('bookings').doc();
+    return { ref: ref, code: ref.id.slice(0, 6).toUpperCase() };
+  },
+
+  createBooking(booking, pending) {
+    const ref = pending && pending.ref ? pending.ref : this.db.collection('bookings').doc();
     const code = ref.id.slice(0, 6).toUpperCase();
     return ref.set(this.plain({ ...booking, code: code, uid: this.user.uid, status: 'confirmed', createdAt: this.now(), updatedAt: this.now() }))
       .then(() => code);

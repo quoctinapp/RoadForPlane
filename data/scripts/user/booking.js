@@ -8,9 +8,16 @@ const Booking = {
   activeLeg: 0,
   loadingSeats: false,
   notifiedAffected: new Set(),
+  step: 'select',
+  pending: null,
+  paid: null,
 
   init() {
-    document.getElementById('bookConfirmBtn').addEventListener('click', () => this.confirm());
+    document.getElementById('bookConfirmBtn').addEventListener('click', () => this.primaryAction());
+    document.getElementById('bookBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pay-action]');
+      if (btn) this.payAction(btn.dataset.payAction, btn);
+    });
     document.getElementById('ticketsList').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-ticket-action]');
       if (btn) this.act(btn.dataset.ticketAction, btn.dataset.id);
@@ -20,7 +27,7 @@ const Booking = {
     });
     document.addEventListener('languagechange', () => {
       if (!document.getElementById('ticketsModal').hidden) this.renderTickets();
-      if (!document.getElementById('bookModal').hidden && this.draft) this.renderDraft();
+      if (!document.getElementById('bookModal').hidden && this.draft) this.render();
     });
   },
 
@@ -111,19 +118,138 @@ const Booking = {
     this.selectedSeats = this.legs.map(() => []);
     this.activeLeg = 0;
     this.loadingSeats = true;
+    this.step = 'select';
+    this.pending = null;
+    this.paid = null;
     this.rebuildSeatMaps();
-    this.renderDraft();
+    this.render();
     document.getElementById('bookModal').hidden = false;
 
     try {
       await Store.fetchFlightSeats(this.legs.map(item => item.key));
     } finally {
       this.loadingSeats = false;
-      if (!document.getElementById('bookModal').hidden && this.draft) {
+      if (!document.getElementById('bookModal').hidden && this.draft && this.step === 'select') {
         this.rebuildSeatMaps();
         this.renderDraft();
       }
     }
+  },
+
+  render() {
+    const btn = document.getElementById('bookConfirmBtn');
+    btn.hidden = this.step !== 'select';
+    btn.textContent = t('payContinue');
+    document.getElementById('bookTitle').textContent = t(this.step === 'select' ? 'bookTitle' : 'payTitle');
+    if (this.step === 'select') this.renderDraft();
+    else this.renderPayment();
+  },
+
+  primaryAction() {
+    if (this.step === 'select') this.goToPayment();
+  },
+
+  seatsReady() {
+    const needed = requiredSeatCount(this.draft.passengers);
+    for (let i = 0; i < this.legs.length; i++) {
+      const map = this.seatMaps[this.legs[i].key];
+      const chosen = (this.selectedSeats[i] || []).filter(s => map && !map.occupied.has(s));
+      if (chosen.length < needed) {
+        this.activeLeg = i;
+        this.renderDraft();
+        App.toast(t('seatIncomplete', { route: this.legs[i].leg.from + ' → ' + this.legs[i].leg.to, need: needed }), 'error');
+        return false;
+      }
+    }
+    return true;
+  },
+
+  goToPayment() {
+    const order = App.tripOrderCheck();
+    if (!order.valid) {
+      App.toast(App.tripOrderMessage(order), 'error');
+      return;
+    }
+    if (!this.seatsReady()) return;
+    this.syncQuote();
+    if (!this.pending) this.pending = Store.newBookingRef();
+    this.step = 'pay';
+    this.render();
+    document.querySelector('#bookModal .modal-box').scrollTop = 0;
+  },
+
+  payAction(action, btn) {
+    if (action === 'back' && this.step === 'pay') {
+      this.step = 'select';
+      this.render();
+    } else if (action === 'paid' && this.step === 'pay') {
+      this.confirm();
+    } else if (action === 'copy') {
+      const value = btn.dataset.value || '';
+      const done = () => App.toast(t('payCopied'), 'success');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(done, () => {});
+      }
+    } else if (action === 'tickets') {
+      document.getElementById('bookModal').hidden = true;
+      this.openMyTickets();
+    } else if (action === 'close') {
+      document.getElementById('bookModal').hidden = true;
+    }
+  },
+
+  payRow(label, value, copyValue) {
+    return '<div class="pay-row"><span>' + label + '</span><b>' + value + '</b>' +
+      (copyValue ? '<button type="button" class="mini-btn" data-pay-action="copy" data-value="' + esc(copyValue) + '">' + t('payCopy') + '</button>' : '<i></i>') +
+      '</div>';
+  },
+
+  renderPayment() {
+    const body = document.getElementById('bookBody');
+    if (this.step === 'done' && this.paid) {
+      const p = this.paid;
+      body.innerHTML =
+        '<div class="pay-done">' +
+          '<div class="pay-done-icon" aria-hidden="true">✓</div>' +
+          '<h3>' + t('payDoneTitle') + ' <span class="tag tag-sim">' + t('paySimulatedTag') + '</span></h3>' +
+          '<p>' + t('payDoneText', { code: '<b>' + esc(p.code) + '</b>' }) + '</p>' +
+          '<div class="pay-info">' +
+            this.payRow(t('bookCode'), esc(p.code)) +
+            this.payRow(t('payAmount'), formatMoney(p.payment.amount)) +
+            this.payRow(t('payContent'), esc(p.payment.reference)) +
+            this.payRow(t('payPaidAt'), new Date(p.payment.paidAt).toLocaleString(currentLang === 'vi' ? 'vi-VN' : 'en-US')) +
+          '</div>' +
+          '<div class="pay-actions">' +
+            '<button type="button" class="ghost-btn" data-pay-action="close">' + t('close') + '</button>' +
+            '<button type="button" class="primary-btn" data-pay-action="tickets">' + t('payViewTickets') + '</button>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    const d = this.draft;
+    const code = this.pending.code;
+    const reference = paymentReference(code);
+    const checking = this.step === 'processing';
+    body.innerHTML =
+      '<p class="message pay-demo-note">' + t('payDemoNote') + '</p>' +
+      '<div class="pay-grid">' +
+        '<div class="pay-qr">' + demoQrSvg(reference + '|' + d.total) +
+          '<small>' + t('payQrCaption') + '</small></div>' +
+        '<div class="pay-info">' +
+          '<p class="muted">' + t('payStep1') + '</p>' +
+          this.payRow(t('payBank'), esc(DEMO_BANK.name[currentLang] || DEMO_BANK.name.vi)) +
+          this.payRow(t('payAccountNo'), esc(DEMO_BANK.accountNo), DEMO_BANK.accountNo.replace(/\s/g, '')) +
+          this.payRow(t('payAccountName'), esc(DEMO_BANK.holder), DEMO_BANK.holder) +
+          this.payRow(t('payAmount'), '<span class="pay-amount">' + formatMoney(d.total) + '</span>', String(d.total)) +
+          this.payRow(t('payContent'), esc(reference), reference) +
+        '</div>' +
+      '</div>' +
+      (checking ? '<p class="message pay-checking"><span class="pay-spinner" aria-hidden="true"></span>' + t('payChecking') + '</p>' : '') +
+      '<div class="pay-actions">' +
+        '<button type="button" class="ghost-btn" data-pay-action="back"' + (checking ? ' disabled' : '') + '>' + t('payBack') + '</button>' +
+        '<button type="button" class="primary-btn" data-pay-action="paid"' + (checking ? ' disabled' : '') + '>' + t('payIHavePaid') + '</button>' +
+      '</div>';
   },
 
   toggleSeat(legIdx, seatCode) {
@@ -294,27 +420,11 @@ const Booking = {
   },
 
   async confirm() {
-    const order = App.tripOrderCheck();
-    if (!order.valid) {
-      App.toast(App.tripOrderMessage(order), 'error');
-      return;
-    }
-    const needed = requiredSeatCount(this.draft.passengers);
-    for (let i = 0; i < this.legs.length; i++) {
-      const map = this.seatMaps[this.legs[i].key];
-      const chosen = (this.selectedSeats[i] || []).filter(s => map && !map.occupied.has(s));
-      if (chosen.length < needed) {
-        this.activeLeg = i;
-        this.renderDraft();
-        App.toast(t('seatIncomplete', { route: this.legs[i].leg.from + ' → ' + this.legs[i].leg.to, need: needed }), 'error');
-        return;
-      }
-    }
-
-    this.syncQuote();
-    const btn = document.getElementById('bookConfirmBtn');
-    btn.disabled = true;
+    if (this.step !== 'pay' || !this.pending) return;
+    this.step = 'processing';
+    this.render();
     try {
+      await new Promise(resolve => setTimeout(resolve, PAYMENT_CHECK_MS));
       const profile = Store.profile || {};
       let flatIdx = 0;
       const seatEntries = [];
@@ -328,21 +438,34 @@ const Booking = {
         })
       }));
 
+      const now = Store.now();
+      const payment = paymentRecord(this.draft.total, this.pending.code, now);
       const code = await Store.createBooking({
         ...this.draft,
         segments: segments,
         contact: { name: profile.name || '', email: Store.user.email, phone: profile.phone || '' },
-        history: [{ at: Store.now(), action: 'created', by: 'customer' }]
-      });
+        payment: payment,
+        history: [{ at: now, action: 'created', by: 'customer' }, { at: now, action: 'paid', by: 'customer' }]
+      }, this.pending);
       await Store.reserveFlightSeats(seatEntries);
-      document.getElementById('bookModal').hidden = true;
+      this.paid = { code: code, payment: payment };
+      this.step = 'done';
+      if (!document.getElementById('bookModal').hidden) this.render();
       App.renderDetails();
       App.toast(t('bookDone', { code: code }), 'success');
     } catch (err) {
+      this.step = 'pay';
+      if (!document.getElementById('bookModal').hidden) this.render();
       App.toast(err.code || err.message, 'error');
-    } finally {
-      btn.disabled = false;
     }
+  },
+
+  paymentLine(b) {
+    if (paymentStatusOf(b) !== 'paid') return '';
+    const at = new Date(b.payment.paidAt).toLocaleString(currentLang === 'vi' ? 'vi-VN' : 'en-US');
+    return '<div class="pay-line"><span class="tag tag-paid">✓ ' + t('payStatus_paid') + '</span> ' +
+      '<small class="muted">' + t('payMethodTransfer') + ' · ' + esc(b.payment.reference || '') + ' · ' + at +
+      ' (' + t('paySimulatedTag') + ')</small></div>';
   },
 
   openMyTickets() {
@@ -369,7 +492,8 @@ const Booking = {
       '<div class="ticket-meta">' + t('fc_' + b.fareClass) + ' · ' + t('passengersCount', { n: pax }) + ' · ' +
         t('bookedAt') + ' ' + new Date(b.createdAt).toLocaleDateString(currentLang === 'vi' ? 'vi-VN' : 'en-US') + promoBadge + '</div>' +
       b.segments.map((seg, i) => this.segmentLine(seg, i)).join('') +
-      '<div class="summary-row grand"><span>' + t('grandTotal') + '</span><b>' + formatMoney(b.total) + '</b></div>';
+      '<div class="summary-row grand"><span>' + t('grandTotal') + '</span><b>' + formatMoney(b.total) + '</b></div>' +
+      this.paymentLine(b);
 
     if (b.status === 'affected' && b.affected) {
       html += '<div class="ticket-alert"><p>' + t('affectedBy', { incident: esc(b.affected.text) }) + '</p>';

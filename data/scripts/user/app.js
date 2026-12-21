@@ -264,7 +264,7 @@ const App = {
     } else if (kind === 'promotions') {
       this.state.promotions = Store.promotions;
       this.refresh();
-      if (typeof Booking !== 'undefined' && !document.getElementById('bookModal').hidden && Booking.draft) {
+      if (typeof Booking !== 'undefined' && !document.getElementById('bookModal').hidden && Booking.draft && Booking.step === 'select') {
         Booking.syncQuote();
         Booking.renderDraft();
       }

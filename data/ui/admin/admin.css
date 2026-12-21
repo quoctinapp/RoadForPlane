@@ -233,3 +233,39 @@ main.layout[hidden] {
     grid-template-columns: 1fr;
   }
 }
+
+.admin-tabs .nav-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.status-badge.reset-pending {
+  background: rgba(245, 158, 11, .18);
+  color: #f59e0b;
+}
+
+.status-badge.reset-sent {
+  background: rgba(34, 197, 94, .15);
+  color: #22c55e;
+}
+
+.status-badge.reset-rejected {
+  background: rgba(148, 163, 184, .2);
+  color: var(--muted);
+}

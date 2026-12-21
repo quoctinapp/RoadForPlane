@@ -1,6 +1,6 @@
 const Admin = {
   tabs: {},
-  order: ['airports', 'routes', 'incidents', 'promotions', 'customers', 'pricing', 'bookings'],
+  order: ['airports', 'routes', 'incidents', 'promotions', 'customers', 'resets', 'pricing', 'bookings'],
   current: 'airports',
   active: false,
 
@@ -36,6 +36,7 @@ const Admin = {
       this.render();
     } else {
       this.leave();
+      if (typeof AdminResets !== 'undefined') AdminResets.stop();
       if (MapView.map) setTimeout(() => MapView.map.invalidateSize(), 50);
     }
   },
@@ -68,13 +69,16 @@ const Admin = {
     document.querySelectorAll('#adminTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === this.current));
     if (!this.allowed()) {
       this.leave();
+      if (typeof AdminResets !== 'undefined') AdminResets.stop();
       gate.textContent = Store.online ? t('adminNeedLogin') : t('adminOffline');
       gate.hidden = false;
       content.innerHTML = '';
       return;
     }
     gate.hidden = true;
+    if (typeof AdminResets !== 'undefined') AdminResets.start();
     this.tabs[this.current].render(content);
+    if (typeof AdminResets !== 'undefined') AdminResets.updateBadge();
   },
 
   notify(message) {

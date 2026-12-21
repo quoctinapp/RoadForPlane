@@ -16,3 +16,10 @@ Project: `onlinejudge-23604` (config nằm ở `data/scripts/user/firebase-confi
    và cấu hình giá lên Firestore.
 
 Khi chưa cấu hình xong (hoặc mất mạng), web vẫn chạy bằng dữ liệu mặc định nhưng không có đăng nhập, đặt vé, quản trị.
+
+**Khi `firestore.rules` thay đổi** (ví dụ thêm collection `passwordResets` cho tính năng quên mật khẩu), dán lại toàn bộ
+nội dung file vào Firestore Console → Rules → **Publish**. Chưa publish thì form "Quên mật khẩu?" báo chưa gửi được yêu cầu.
+
+Email đặt lại mật khẩu do Firebase gửi (từ địa chỉ `noreply@<project>.firebaseapp.com`); có thể sửa mẫu email ở
+Authentication → Templates. Firebase không cho web chỉ có frontend đặt mật khẩu thay người khác; muốn quản trị viên gõ
+mật khẩu mới trực tiếp thì cần Cloud Functions (Admin SDK, gói Blaze).
