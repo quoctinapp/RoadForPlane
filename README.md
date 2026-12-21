@@ -40,6 +40,8 @@ Nền bản đồ (Esri) cần Internet; khi mất mạng, đỉnh và cạnh v�
 ```bash
 node tests/dijkstra.test.js
 node tests/pricing.test.js
+node tests/features.test.js
+node tests/logic.test.js
 ```
 So sánh Dijkstra với Bellman–Ford cho mọi cặp sân bay, mọi ngày, cả hai tiêu chí; kiểm tra các loại sự cố và đổi đường bay.
 
@@ -77,6 +79,8 @@ data/
   images/                  Ảnh dùng cho bản đồ
 tests/dijkstra.test.js     Kiểm thử Dijkstra (so với Bellman–Ford), sự cố, đổi đường
 tests/pricing.test.js      Kiểm thử giá vé, hạng vé, khung giờ, khuyến mãi, thêm sân bay
+tests/features.test.js     Kiểm thử mã khuyến mãi, sơ đồ ghế, đăng ký, thứ tự ngày khứ hồi
+tests/logic.test.js        Kiểm thử ngày bay khi đổi điểm dừng/khứ hồi, tăng giá, đổi đường giữ đúng hạng vé
 ```
 
 ## Giả định

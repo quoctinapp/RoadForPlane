@@ -4,6 +4,7 @@ const AdminBookings = {
   filter: 'all',
 
   async applyIncident(incident) {
+    if (!affectsBookedTickets(incident)) return 0;
     const snap = await Store.db.collection('bookings').where('status', 'in', ['confirmed', 'changed']).get();
     const incidents = Store.incidents.filter(inc => inc.id !== incident.id).concat(incident);
     const codes = CITIES.map(c => c.code);

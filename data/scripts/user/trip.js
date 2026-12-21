@@ -57,6 +57,31 @@ function affectedLegIndex(route, incident) {
   return route.legs.findIndex(f => legHit(f, incident));
 }
 
+function rebaseRoute(route, flights, incidents) {
+  const legs = [];
+  for (const leg of route.legs) {
+    const match = flights.find(f => f.id === leg.id && f.from === leg.from && f.to === leg.to && f.date === leg.date);
+    if (!match) return null;
+    const todays = (incidents || []).filter(inc => inc.date === match.date);
+    legs.push(applyIncidents(match, todays) || match);
+  }
+  return routeFromLegs(route.path[0], legs);
+}
+
+function syncTripDates(prevDates, prevHadReturn, stopCount, roundTrip, shiftDate) {
+  const outDates = prevDates.slice();
+  const prevReturn = prevHadReturn && outDates.length > 1 ? outDates.pop() : null;
+  const outCount = stopCount + 1;
+  const dates = outDates.slice(0, outCount);
+  while (dates.length < outCount) dates.push(shiftDate(dates[dates.length - 1], 1));
+  if (roundTrip) dates.push(prevReturn || shiftDate(dates[dates.length - 1], 3));
+  return dates;
+}
+
+function affectsBookedTickets(incident) {
+  return !!incident && incident.type !== 'surge';
+}
+
 function clockToMinutes(clock) {
   if (!clock || typeof clock !== 'string') return 0;
   const [h, m] = clock.split(':').map(Number);
@@ -103,5 +128,8 @@ function validateTripOrder(segments, routes) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { buildSegments, routeFromLegs, samePath, solveSegment, reroute, legHit, affectedLegIndex, validateTripOrder };
+  module.exports = {
+    buildSegments, routeFromLegs, samePath, solveSegment, reroute, legHit, affectedLegIndex, validateTripOrder,
+    rebaseRoute, syncTripDates, affectsBookedTickets
+  };
 }

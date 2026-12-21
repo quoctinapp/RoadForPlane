@@ -100,28 +100,41 @@ const App = {
         '<button type="button" class="stop-remove" title="✕">✕</button>';
       const select = row.querySelector('select');
       select.value = code;
-      select.addEventListener('change', () => { this.state.stops[i] = select.value; });
+      select.addEventListener('change', () => {
+        this.state.stops[i] = select.value;
+        this.searchFromForm();
+      });
       row.querySelector('.stop-remove').addEventListener('click', () => {
         this.state.stops.splice(i, 1);
         this.renderStops();
+        this.searchFromForm();
       });
       box.appendChild(row);
     });
     document.getElementById('addStopBtn').disabled = this.state.stops.length >= MAX_STOPS;
   },
 
+  readForm() {
+    this.state.from = document.getElementById('fromSelect').value;
+    this.state.to = document.getElementById('toSelect').value;
+    this.state.roundTrip = document.getElementById('roundTripChk').checked;
+  },
+
+  searchFromForm(clearIncidents = false) {
+    this.readForm();
+    if (clearIncidents && !Store.online) this.state.incidents = [];
+    this.active = 0;
+    this.search();
+  },
+
   bindEvents() {
     document.getElementById('searchForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      this.state.from = document.getElementById('fromSelect').value;
-      this.state.to = document.getElementById('toSelect').value;
-      this.state.roundTrip = document.getElementById('roundTripChk').checked;
-      if (!Store.online) this.state.incidents = [];
-      this.active = 0;
-      this.search();
+      this.searchFromForm(true);
     });
 
     document.getElementById('swapBtn').addEventListener('click', () => {
+      this.readForm();
       [this.state.from, this.state.to] = [this.state.to, this.state.from];
       this.state.stops.reverse();
       if (!Store.online) this.state.incidents = [];
@@ -133,8 +146,11 @@ const App = {
     document.getElementById('addStopBtn').addEventListener('click', () => {
       if (this.state.stops.length >= MAX_STOPS) return;
       const used = [this.state.from, this.state.to].concat(this.state.stops);
-      this.state.stops.push(this.codes.find(code => !used.includes(code)));
+      const next = this.codes.find(code => !used.includes(code));
+      if (!next) return;
+      this.state.stops.push(next);
       this.renderStops();
+      this.searchFromForm();
     });
 
     document.getElementById('themeBtn').addEventListener('click', () => {
@@ -262,6 +278,12 @@ const App = {
   },
 
   syncIncidents(list) {
+    if (!this.incidentsLoaded) {
+      this.incidentsLoaded = true;
+      this.state.incidents = list;
+      if (this.segments.length) this.refresh();
+      return;
+    }
     const ids = new Set(list.map(inc => inc.id));
     const known = new Set(this.state.incidents.map(inc => inc.id));
     let affected = 0;
@@ -305,13 +327,9 @@ const App = {
   },
 
   syncDates() {
-    const count = this.state.stops.length + 1 + (this.state.roundTrip ? 1 : 0);
-    const dates = this.state.dates.slice(0, count);
-    while (dates.length < count) {
-      const isReturn = this.state.roundTrip && dates.length === count - 1;
-      dates.push(this.shiftDate(dates[dates.length - 1], isReturn ? 3 : 1));
-    }
-    this.state.dates = dates;
+    const prevHadReturn = this.segments.some(seg => seg.kind === 'return');
+    this.state.dates = syncTripDates(this.state.dates, prevHadReturn, this.state.stops.length,
+      this.state.roundTrip, (date, days) => this.shiftDate(date, days));
   },
 
   search() {
@@ -332,6 +350,13 @@ const App = {
     const { mode, incidents } = this.state;
     Object.assign(seg, solveSegment(this.codes, this.flightsFor(seg.date), seg, mode, incidents, MAX_LEGS));
     seg.reroute = null;
+    if (seg.rerouteSpec) {
+      const spec = seg.rerouteSpec;
+      const others = incidents.filter(inc => inc !== spec.incident && (!inc.id || inc.id !== spec.incident.id));
+      const base = rebaseRoute(spec.baseRoute, this.flightsFor(seg.date), others);
+      if (base) spec.baseRoute = base;
+      else seg.rerouteSpec = null;
+    }
     if (seg.rerouteSpec) {
       const spec = seg.rerouteSpec;
       const out = reroute(spec.baseRoute, spec.legIndex, seg.graph, seg.to);

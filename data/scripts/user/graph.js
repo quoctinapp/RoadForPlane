@@ -39,7 +39,9 @@ function applyIncidents(flight, incidents) {
       f = { ...f, duration: duration, arrive: shiftClock(f.depart, duration), nextDay: h * 60 + m + duration >= 1440, delayed: true };
     }
     if (inc.type === 'surge') {
-      f = { ...f, price: Math.round(f.price * SURGE_FACTOR / 50000) * 50000, surged: true };
+      const surge = (value) => Math.round(value * SURGE_FACTOR / 50000) * 50000;
+      f = { ...f, price: surge(f.price), surged: true };
+      if (f.listPrice != null) f.listPrice = surge(f.listPrice);
     }
   }
   return f;
