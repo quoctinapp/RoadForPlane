@@ -108,6 +108,15 @@ main.layout[hidden] {
   min-width: 150px;
 }
 
+.admin-form .field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.field.inline select {
+  min-width: 170px;
+}
+
 .admin-form .field.wide {
   flex: 1 1 260px;
 }
@@ -207,8 +216,11 @@ main.layout[hidden] {
 }
 
 .mini-select {
-  padding: 4px 6px;
+  min-height: 28px;
+  padding: 4px 26px 4px 8px;
   font-size: 12px;
+  background-position: right 8px center;
+  background-size: 10px 7px;
 }
 
 @media (max-width: 1100px) {
