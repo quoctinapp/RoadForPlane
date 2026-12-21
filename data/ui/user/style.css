@@ -908,9 +908,15 @@ select {
 
 .stop-row {
   display: grid;
-  grid-template-columns: 22px 1fr 30px;
+  grid-template-columns: 22px minmax(0, 1fr) 30px;
   align-items: center;
   gap: 6px;
+}
+
+.stop-row select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .stop-index {
